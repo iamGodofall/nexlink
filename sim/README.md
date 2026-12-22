@@ -44,7 +44,7 @@ The allocator enforces that one input-VC packet request cannot own multiple outp
 
 ### Adaptive-routing channel-dependency analysis
 
-The `deadlock_analysis.py` module builds the union channel-dependency graph for every legal minimal-routing turn over a selected destination set. A dependency A → B means a packet can hold directed channel A while requesting directed channel B. Tarjan strongly connected components identify cyclic dependency sets.
+The `deadlock_analysis.py` module builds the union channel-dependency graph for every legal minimal-routing turn over a selected destination set. A dependency A → B means a packet can hold directed channel A while requesting directed channel B. Tarjan strongly connected components identify cyclic dependency sets. Run it alongside any simulator model with `--analyze-adaptive-dependencies`; the JSON result is emitted as `minimal_adaptive_channel_dependency_analysis`.
 
 A cyclic component warns that the union routing relation contains a potential wormhole deadlock dependency cycle; it is not proof that a reachable traffic state will deadlock. An acyclic graph is a sufficient deadlock-avoidance condition only under the documented assumptions: the analyzed routing relation is complete, modeled resources are the only mutually held resources, and the channel/VC class transition rules match the analysis. The current analyzer does not yet model escape-VC classes, buffer state, allocator timing, or reachability. It is a conservative static analysis tool, not a formal proof of the complete router.
 
