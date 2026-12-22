@@ -2,7 +2,11 @@ import unittest
 
 from nexlink_sim.topology import Topology, ring
 from nexlink_sim.traffic import Demand
-from nexlink_sim.vc_router_simulator import VCRouterConfig, simulate_vc_router
+from nexlink_sim.vc_router_simulator import (
+    VCRouterConfig,
+    _assert_credit_pipeline_invariants,
+    simulate_vc_router,
+)
 
 
 class IntegratedVCRouterTests(unittest.TestCase):
@@ -19,6 +23,8 @@ class IntegratedVCRouterTests(unittest.TestCase):
         self.assertEqual(result["credits_returned"], 3)
         self.assertEqual(result["outstanding_credits"], 0)
         self.assertEqual(result["vc_ownership"], "all_released")
+        self.assertEqual(result["credit_pipeline_invariant"], "passed")
+        self.assertGreater(result["credit_pipeline_invariant_checks"], 0)
         self.assertEqual(result["packets"][0]["completion_cycle"], 3)
 
     def test_multihop_packet_retains_packet_order_and_completes(self):
@@ -161,6 +167,26 @@ class IntegratedVCRouterTests(unittest.TestCase):
         self.assertEqual(fairness["jains_index"], 1.0)
         self.assertEqual(sorted(fairness["input_grants"].values()), [4, 4])
         self.assertEqual(fairness["contending_input_queue_count"], 2)
+
+
+    def test_pipeline_monitor_detects_missing_credit_accounting(self):
+        edge = ("a", "b")
+        event = (1, 0, edge, 0, (7,))
+        _assert_credit_pipeline_invariants(
+            (edge,), 1, {(edge, 0): 1}, {(edge, 0): 7}, {}, [event]
+        )
+        with self.assertRaisesRegex(RuntimeError, "per-VC credit pipeline mismatch"):
+            _assert_credit_pipeline_invariants(
+                (edge,), 1, {(edge, 0): 0}, {(edge, 0): 7}, {}, [event]
+            )
+
+    def test_pipeline_monitor_counts_receiver_fifo_and_forward_pipeline(self):
+        edge = ("a", "b")
+        queues = {("b", "a", 0): [(7, 0, "head")]}
+        events = [(3, 0, edge, 0, (7, 1, "tail"))]
+        _assert_credit_pipeline_invariants(
+            (edge,), 1, {(edge, 0): 2}, {(edge, 0): 7}, queues, events
+        )
 
     def test_empty_workload(self):
         result = simulate_vc_router(ring(3), ())

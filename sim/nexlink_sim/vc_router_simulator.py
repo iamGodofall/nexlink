@@ -31,11 +31,66 @@ class VCRouterConfig:
             raise ValueError("latencies cannot be negative")
 
 
+def _assert_credit_pipeline_invariants(
+    edges: tuple[tuple[str, str], ...],
+    vc_count: int,
+    occupancy: dict,
+    owners: dict,
+    queues: dict,
+    events: list[tuple],
+) -> None:
+    """Check each VC's concrete sender/forward/receiver credit accounting.
+
+    The event heap is the forward pipeline; non-LOCAL input queues are receiver
+    FIFOs. This simulator returns credits immediately on receiver consumption,
+    so no reverse-credit flight stage exists in this concrete projection.
+    """
+    forward_counts: dict[tuple[tuple[str, str], int], int] = defaultdict(int)
+    active_packets: dict[tuple[tuple[str, str], int], set[int]] = defaultdict(set)
+
+    for event in events:
+        _, _, edge, vc, flit = event
+        key = (edge, vc)
+        forward_counts[key] += 1
+        active_packets[key].add(flit[0])
+
+    receiver_counts: dict[tuple[tuple[str, str], int], int] = defaultdict(int)
+    for input_key, queue in queues.items():
+        if input_key[1] == "LOCAL":
+            continue
+        incoming_edge = (input_key[1], input_key[0])
+        key = (incoming_edge, input_key[2])
+        receiver_counts[key] += len(queue)
+        active_packets[key].update(flit[0] for flit in queue)
+
+    for edge in edges:
+        for vc in range(vc_count):
+            key = (edge, vc)
+            observed = forward_counts[key] + receiver_counts[key]
+            tracked = occupancy.get(key, 0)
+            if tracked != observed:
+                raise RuntimeError(
+                    "per-VC credit pipeline mismatch: "
+                    f"edge={edge}, vc={vc}, reserved={tracked}, "
+                    f"forward={forward_counts[key]}, receiver={receiver_counts[key]}"
+                )
+            packets = active_packets[key]
+            if len(packets) > 1:
+                raise RuntimeError(
+                    f"multiple packets occupy one VC pipeline: edge={edge}, vc={vc}"
+                )
+            if packets and owners.get(key) != next(iter(packets)):
+                raise RuntimeError(
+                    f"VC owner does not match in-flight packet: edge={edge}, vc={vc}"
+                )
+
+
 def simulate_vc_router(
     topology: Topology,
     demands: tuple[Demand, ...],
     config: VCRouterConfig = VCRouterConfig(),
     max_cycles: int = 1_000_000,
+    verify_credit_pipeline: bool = True,
 ) -> dict[str, object]:
     """Run fixed-route wormhole packets through finite per-VC input buffers.
 
@@ -105,6 +160,18 @@ def simulate_vc_router(
     directed_outputs = tuple(sorted(
         (src, dst) for src in topology.nodes for dst in topology.adjacency[src]
     ))
+    credit_pipeline_invariant_checks = 0
+
+    def check_credit_pipeline() -> None:
+        nonlocal credit_pipeline_invariant_checks
+        if verify_credit_pipeline:
+            _assert_credit_pipeline_invariants(
+                directed_outputs, config.virtual_channels, occupancy, owners,
+                queues, events,
+            )
+            credit_pipeline_invariant_checks += 1
+
+    check_credit_pipeline()
 
     while delivered < total_flits:
         if cycle >= max_cycles:
@@ -140,6 +207,7 @@ def simulate_vc_router(
                 )
             # The receiver still owns this VC while the tail is buffered.
             # Release occurs when the tail is consumed or forwarded below.
+            check_credit_pipeline()
 
         # Each directed output gets at most one flit traversal per cycle.
         for edge in directed_outputs:
@@ -244,8 +312,10 @@ def simulate_vc_router(
                 events,
                 (arrival_cycle, next(serial), edge, selected_vc, flit),
             )
+            check_credit_pipeline()
         cycle += 1
 
+    check_credit_pipeline()
     outstanding = sum(occupancy.values())
     if credits_reserved != credits_returned or outstanding != 0:
         raise RuntimeError(
@@ -308,6 +378,8 @@ def simulate_vc_router(
         "credits_returned": credits_returned,
         "outstanding_credits": outstanding,
         "credit_conservation": "passed",
+        "credit_pipeline_invariant": "passed" if verify_credit_pipeline else "not_checked",
+        "credit_pipeline_invariant_checks": credit_pipeline_invariant_checks,
         "vc_ownership": "all_released",
         "makespan_cycles": max((p["completion_cycle"] for p in packets), default=0),
         "average_packet_latency_cycles": (
