@@ -21,6 +21,18 @@ class ScheduledTrafficTests(unittest.TestCase):
         self.assertEqual(result["packets"][0]["latency_cycles"], result["packets"][1]["latency_cycles"])
         self.assertEqual(result["credits_reserved"], result["credits_returned"])
 
+
+    def test_throughput_is_invariant_to_absolute_schedule_offset(self):
+        early = simulate_vc_router(self.graph, (
+            Demand("a", "d", 2, 0), Demand("b", "d", 2, 4)), self.config)
+        late = simulate_vc_router(self.graph, (
+            Demand("a", "d", 2, 100), Demand("b", "d", 2, 104)), self.config)
+        self.assertEqual(early["throughput_flits_per_cycle"], late["throughput_flits_per_cycle"])
+        self.assertEqual(early["measurement_duration_cycles"], late["measurement_duration_cycles"])
+        self.assertEqual(late["makespan_cycles"] - early["makespan_cycles"], 100)
+        self.assertEqual(late["measurement_start_cycle"], 100)
+        self.assertEqual(late["measurement_end_cycle"], late["makespan_cycles"])
+
     def test_synchronized_incast_uses_shared_output(self):
         result = simulate_vc_router(self.graph, incast(("a", "b", "c"), "d", 3, 5), self.config)
         self.assertEqual(result["delivered_flits"], 9)

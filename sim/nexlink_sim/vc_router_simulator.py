@@ -392,6 +392,9 @@ def simulate_vc_router(
         })
 
     packet_latencies = sorted(p["latency_cycles"] for p in packets)
+    measurement_start = min((d.release_cycle for d in demands), default=0)
+    measurement_end = max((p["completion_cycle"] for p in packets), default=measurement_start)
+    measurement_duration = max(1, measurement_end - measurement_start)
 
     def percentile(values: list[int], fraction: float) -> int:
         """Nearest-rank percentile; empty samples produce zero."""
@@ -438,6 +441,9 @@ def simulate_vc_router(
         "max_reverse_credit_inflight": max_reverse_credit_inflight,
         "vc_ownership": "all_released",
         "makespan_cycles": max((p["completion_cycle"] for p in packets), default=0),
+        "measurement_start_cycle": measurement_start,
+        "measurement_end_cycle": measurement_end,
+        "measurement_duration_cycles": measurement_duration,
         "average_packet_latency_cycles": (
             sum(p["latency_cycles"] for p in packets) / len(packets) if packets else 0.0
         ),
@@ -445,8 +451,7 @@ def simulate_vc_router(
         "packet_latency_p95_cycles": percentile(packet_latencies, 0.95),
         "packet_latency_p99_cycles": percentile(packet_latencies, 0.99),
         "throughput_flits_per_cycle": (
-            delivered / max((p["completion_cycle"] for p in packets), default=0)
-            if max((p["completion_cycle"] for p in packets), default=0) > 0 else 0.0
+            delivered / measurement_duration if delivered else 0.0
         ),
         "output_fairness": output_fairness,
         "fairness_definition": "Jain index over all input queues observed requesting each directed output, including zero-grant contenders",
