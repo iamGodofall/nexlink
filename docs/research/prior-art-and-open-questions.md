@@ -25,6 +25,10 @@ Study packet switching, congestion control, RDMA, collective acceleration, routi
 ### Optical interconnects
 Study optical engines, transceivers, co-packaged optics, laser/thermal constraints, reach, energy, serviceability, and manufacturing yield.
 
+## Strategic implication
+
+The market is converging on multiple approaches to accelerator scale-up. NEXLINK must not position itself as uniquely open, uniquely capable of in-network collectives, or uniquely able to signal congestion without evidence. Investigate cross-fabric workload intelligence, independent observability, portable runtime/collective selection, and reproducible validation as possible differentiated layers. A new protocol or silicon block requires a demonstrated gap and customer evidence.
+
 ## Testable hypotheses
 - Workload-aware routing may improve effective throughput for skewed AI communication.
 - Topology selection informed by communication graphs may reduce congestion for selected workloads.
@@ -46,6 +50,8 @@ For each proposed advantage, define the baseline, workload, metric, model/test, 
 
 ## Primary references
 - NVIDIA: https://www.nvidia.com/en-us/data-center/nvlink/
+- UALink specifications: https://ualinkconsortium.org/specification/
+- Ultra Ethernet releases: https://ultraethernet.org/
 - UCIe Consortium: https://www.uciexpress.org/
 - Compute Express Link Consortium: https://computeexpresslink.org/
 - PCI-SIG: https://pcisig.com/
