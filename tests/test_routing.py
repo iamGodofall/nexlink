@@ -1,7 +1,7 @@
 import unittest
 
 from nexlink_sim.routing import minimal_next_hops, select_minimal_next_hop
-from nexlink_sim.topology import Topology, ring
+from nexlink_sim.topology import Topology
 
 
 class AdaptiveRoutingPolicyTests(unittest.TestCase):
@@ -66,6 +66,13 @@ class AdaptiveRoutingPolicyTests(unittest.TestCase):
                 self.graph, "a", "d",
                 buffer_occupancy={}, buffer_capacity=4,
                 free_vcs={("a", "b"): 3}, total_vcs=2,
+            )
+        with self.assertRaises(ValueError):
+            select_minimal_next_hop(
+                self.graph, "a", "d",
+                buffer_occupancy={}, buffer_capacity=4,
+                free_vcs={}, total_vcs=2,
+                congestion_weight=float("nan"),
             )
 
 
