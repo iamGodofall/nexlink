@@ -7,11 +7,13 @@ from .simulator import SimulationConfig, simulate
 from .flit_simulator import FlitSimulationConfig, simulate_flit_pipeline
 from .topology import fully_connected, mesh, ring
 from .traffic import all_to_all, permutation
+from .deadlock import analyze_channel_dependencies
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run a deterministic NEXLINK network experiment.")
     parser.add_argument("--model", choices=("store-forward", "flit-pipeline"), default="store-forward")
+    parser.add_argument("--analyze-dependencies", action="store_true", help="include channel-dependency cycle analysis for generated routes")
     parser.add_argument("--link-latency", type=int, default=1, help="propagation cycles per hop (flit-pipeline model)")
     parser.add_argument("--topology", choices=("ring", "mesh", "torus", "fully-connected"), default="ring")
     parser.add_argument("--nodes", type=int, default=4, help="node count (ring/fully-connected) or square side (mesh/torus)")
@@ -48,6 +50,9 @@ def main() -> None:
             workload,
             FlitSimulationConfig(args.link_latency, args.router_latency),
         )
+    if args.analyze_dependencies:
+        routes = tuple(graph.shortest_path(d.source, d.destination) for d in workload)
+        result["channel_dependency_analysis"] = analyze_channel_dependencies(graph, routes)
     result["experiment"] = {
         "topology": args.topology,
         "nodes": len(graph.nodes),
