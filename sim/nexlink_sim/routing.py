@@ -13,6 +13,7 @@ routing class with a proven transition discipline).
 from __future__ import annotations
 
 from collections.abc import Mapping
+from math import isfinite
 
 from .topology import Topology
 
@@ -63,8 +64,13 @@ def select_minimal_next_hop(
     """
     if buffer_capacity < 1 or total_vcs < 1:
         raise ValueError("buffer_capacity and total_vcs must be positive")
-    if congestion_weight < 0 or vc_pressure_weight < 0:
-        raise ValueError("routing weights cannot be negative")
+    if (
+        not isfinite(congestion_weight)
+        or not isfinite(vc_pressure_weight)
+        or congestion_weight < 0
+        or vc_pressure_weight < 0
+    ):
+        raise ValueError("routing weights must be finite and non-negative")
 
     candidates = minimal_next_hops(topology, current, destination)
     scored: list[dict[str, object]] = []
@@ -94,7 +100,7 @@ def select_minimal_next_hop(
             "score": score,
         })
 
-    winner = min(scored, key=lambda item: (item["score"], item["next_hop"]))
+    winner = min(scored, key=lambda item: (float(item["score"]), str(item["next_hop"])))
     return {
         "current": current,
         "destination": destination,
