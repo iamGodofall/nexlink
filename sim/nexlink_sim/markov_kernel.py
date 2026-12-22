@@ -25,12 +25,27 @@ class FiniteMarkovKernel:
         self,
         states: Sequence[Hashable],
         rows: Mapping[Hashable, Mapping[Hashable, int | Fraction]],
+        *,
+        allowed_transitions: Mapping[Hashable, Iterable[Hashable]] | None = None,
     ) -> None:
         self.states = tuple(states)
         if not self.states or len(set(self.states)) != len(self.states):
             raise ValueError("states must be nonempty and unique")
         if set(rows) != set(self.states):
             raise ValueError("kernel must define exactly one row per state")
+        if allowed_transitions is None:
+            allowed = {state: frozenset(self.states) for state in self.states}
+        else:
+            if set(allowed_transitions) != set(self.states):
+                raise ValueError("allowed_transitions must define every state")
+            allowed = {
+                state: frozenset(allowed_transitions[state])
+                for state in self.states
+            }
+            if any(not targets or not targets <= set(self.states)
+                   for targets in allowed.values()):
+                raise ValueError("each state needs nonempty valid allowed targets")
+        self.allowed_transitions = allowed
         normalized: dict[Hashable, dict[Hashable, Fraction]] = {}
         for state in self.states:
             row = rows[state]
@@ -39,6 +54,9 @@ class FiniteMarkovKernel:
             probabilities = {
                 target: _probability(row[target]) for target in self.states
             }
+            if any(probabilities[target] != 0
+                   for target in self.states if target not in allowed[state]):
+                raise ValueError("forbidden transitions must have zero probability")
             if sum(probabilities.values(), Fraction(0)) != 1:
                 raise ValueError("each transition row must sum exactly to one")
             normalized[state] = probabilities
@@ -68,15 +86,47 @@ class FiniteMarkovKernel:
             for target in self.states
         }
 
+    @property
+    def policy_dimension(self) -> int:
+        """Dimension of the product-of-simplices constrained policy polytope."""
+        return sum(len(targets) - 1
+                   for targets in self.allowed_transitions.values())
+
+    @property
+    def deterministic_vertex_count(self) -> int:
+        """Number of deterministic policies in this constrained polytope."""
+        count = 1
+        for targets in self.allowed_transitions.values():
+            count *= len(targets)
+        return count
+
     @classmethod
     def deterministic_vertices(
-        cls, states: Sequence[Hashable]
+        cls,
+        states: Sequence[Hashable],
+        *,
+        allowed_transitions: Mapping[Hashable, Iterable[Hashable]] | None = None,
     ) -> Iterable["FiniteMarkovKernel"]:
         """Enumerate all deterministic kernels; count is n**n for n states."""
         ordered = tuple(states)
         if not ordered or len(set(ordered)) != len(ordered):
             raise ValueError("states must be nonempty and unique")
-        for choices in product(ordered, repeat=len(ordered)):
+        if allowed_transitions is None:
+            allowed = {state: ordered for state in ordered}
+        else:
+            if set(allowed_transitions) != set(ordered):
+                raise ValueError("allowed_transitions must define every state")
+            allowed = {
+                state: tuple(target for target in ordered
+                             if target in set(allowed_transitions[state]))
+                for state in ordered
+            }
+            if any(not targets for targets in allowed.values()):
+                raise ValueError("each state needs at least one allowed target")
+            if any(not set(allowed[state]) <= set(ordered) for state in ordered):
+                raise ValueError("allowed target outside state space")
+        choices_by_state = [allowed[state] for state in ordered]
+        for choices in product(*choices_by_state):
             rows = {
                 state: {
                     target: Fraction(int(target == choices[index]))
@@ -84,4 +134,4 @@ class FiniteMarkovKernel:
                 }
                 for index, state in enumerate(ordered)
             }
-            yield cls(ordered, rows)
+            yield cls(ordered, rows, allowed_transitions=allowed)
