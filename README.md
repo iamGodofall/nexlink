@@ -46,7 +46,7 @@ These boundaries are research proposals, not a frozen specification. See [the ar
 - `docs/research/` — hypotheses, prior art, and evidence policy
 - `docs/benchmarks/` — workload definitions and measurement methodology
 - `docs/roadmap/` — staged engineering plan
-- `sim/` — topology, traffic, packet simulation, and experiment CLI
+- `sim/` — topology, traffic, packet/flit simulation, channel-dependency analysis, and experiment CLI
 - `tests/` — deterministic model tests
 - `CONTRIBUTING.md` — contribution process
 
