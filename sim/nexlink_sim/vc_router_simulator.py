@@ -271,8 +271,13 @@ def simulate_vc_router(
 
         # Complete forward link traversals subject to receiver-bank write ports.
         bank_writes_this_cycle: dict[tuple[str, int], int] = defaultdict(int)
+        blocked_forward_channels: set[tuple[tuple[str, str], int]] = set()
         while events and events[0][0] <= cycle:
             _, _, edge, vc, flit = heappop(events)
+            channel_key = (edge, vc)
+            if channel_key in blocked_forward_channels:
+                heappush(events, (cycle + 1, next(serial), edge, vc, flit))
+                continue
             packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
             destination = edge[1]
             if hop == len(route) - 2:
@@ -298,6 +303,7 @@ def simulate_vc_router(
                 write_key = (destination, write_bank)
                 if bank_writes_this_cycle[write_key] >= config.buffer_bank_write_ports:
                     bank_write_stalls += 1
+                    blocked_forward_channels.add(channel_key)
                     heappush(events, (cycle + 1, next(serial), edge, vc, flit))
                     continue
                 bank_writes_this_cycle[write_key] += 1
