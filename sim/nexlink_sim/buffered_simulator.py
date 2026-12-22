@@ -58,6 +58,22 @@ def simulate_finite_buffers(
     max_occupancy = 0
     blocked_credit_cycles = 0
     link_transmissions = 0
+    credits_reserved = 0
+    credits_returned = 0
+
+    def change_occupancy(edge: tuple[str, str], delta: int) -> None:
+        """Apply one credit reservation/return and enforce buffer bounds."""
+        nonlocal credits_reserved, credits_returned
+        occupancy[edge] += delta
+        if delta > 0:
+            credits_reserved += delta
+        elif delta < 0:
+            credits_returned -= delta
+        if not 0 <= occupancy[edge] <= config.input_buffer_depth:
+            raise RuntimeError(
+                f"credit invariant violated on {edge}: "
+                f"occupancy={occupancy[edge]}, depth={config.input_buffer_depth}"
+            )
 
     for packet_id, demand in enumerate(demands):
         route = routes[packet_id]
@@ -89,7 +105,7 @@ def simulate_finite_buffers(
             _, _, incoming_edge, token = heappop(arrivals)
             if token[0] == "deliver":
                 _, packet_id, flit_id, route, hop_index, sequence_id = token
-                occupancy[incoming_edge] -= 1
+                change_occupancy(incoming_edge, -1)
                 completed[packet_id].append(cycle)
                 delivered += 1
             else:
@@ -128,10 +144,10 @@ def simulate_finite_buffers(
                 source_queues[origin_edge].popleft()
             else:
                 input_queues[origin_edge].popleft()
-                occupancy[origin_edge] -= 1
+                change_occupancy(origin_edge, -1)
 
             # Reserve the downstream receiver's slot before launching the flit.
-            occupancy[edge] += 1
+            change_occupancy(edge, 1)
             max_occupancy = max(max_occupancy, occupancy[edge])
             link_transmissions += 1
 
@@ -157,6 +173,14 @@ def simulate_finite_buffers(
 
         cycle += 1
 
+    outstanding_credits = sum(occupancy.values())
+    if credits_reserved != credits_returned or outstanding_credits != 0:
+        raise RuntimeError(
+            "credit conservation invariant violated at completion: "
+            f"reserved={credits_reserved}, returned={credits_returned}, "
+            f"outstanding={outstanding_credits}"
+        )
+
     packet_rows = []
     for packet_id, demand in enumerate(demands):
         finishes = completed[packet_id]
@@ -179,6 +203,10 @@ def simulate_finite_buffers(
         "offered_flits": total_flits,
         "delivered_flits": delivered,
         "link_transmissions": link_transmissions,
+        "credits_reserved": credits_reserved,
+        "credits_returned": credits_returned,
+        "outstanding_credits": outstanding_credits,
+        "credit_conservation": "passed",
         "makespan_cycles": makespan,
         "average_packet_latency_cycles": (
             sum(row["latency_cycles"] for row in packet_rows) / len(packet_rows)
