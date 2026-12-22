@@ -44,6 +44,19 @@ The allocator enforces that one input-VC packet request cannot own multiple outp
 
 This module is deliberately **not yet a complete virtual-channel router**. It does not connect VC ownership to flit queues, credit counters, route computation, crossbar traversal, packet-tail release timing, or a cycle scheduler. Its tests validate allocator exclusivity, idempotent requests, exact-owner release, reuse, and round-robin fairness. The next integration milestone must define packet head/body/tail state and prove that a downstream VC is held until the tail flit releases it.
 
+### Integrated virtual-channel wormhole router
+
+The `vc_router_simulator.py` model integrates finite per-VC input buffers, packet head/body/tail progression, downstream VC allocation, packet-scoped VC ownership, per-output round-robin arbitration, one-flit/cycle directed-link service, propagation delay, router readiness delay, and per-VC credit backpressure.
+
+A HEAD acquires a downstream VC. BODY flits retain the same lease. TAIL releases the VC only when the tail reaches the downstream input, not when it is launched. A one-flit SINGLE packet acquires a VC atomically and releases it on arrival. Every link launch reserves one downstream input-VC credit; forwarding or endpoint consumption returns it. Completion checks that all credits have been returned and all VC leases have been released.
+
+Run:
+```bash
+PYTHONPATH=sim python -m nexlink_sim.cli --model vc-router --topology mesh --nodes 3 --traffic all-to-all --flits 8 --buffer-depth 4 --virtual-channels 2 --link-latency 2 --router-latency 1
+```
+
+**Model boundary:** deterministic shortest-path routes; unbounded endpoint injection; one flit per cycle per directed output; fixed per-link VC pools; no adaptive routing, packet reordering, separate VC allocator/switch allocator pipeline stages, crossbar internal speedup, credit-return wire latency, link-level retry/error handling, clock-domain crossing, PHY, power, area, or thermal model. It is an integrated executable research model, not a cycle-accurate commercial router or deadlock-freedom proof. Routing deadlock and starvation require additional adversarial workloads and formal analysis.
+
 ## Run
 
 From the repository root:
