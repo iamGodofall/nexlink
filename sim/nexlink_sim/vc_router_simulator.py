@@ -28,6 +28,7 @@ class VCRouterConfig:
     shared_buffer_minimum_per_vc: int = 1
     buffer_bank_count: int = 2
     buffer_bank_read_ports: int = 1
+    buffer_bank_write_ports: int = 1
 
     def __post_init__(self) -> None:
         if self.input_buffer_depth < 1 or self.virtual_channels < 1:
@@ -47,6 +48,10 @@ class VCRouterConfig:
                 or isinstance(self.buffer_bank_read_ports, bool)
                 or self.buffer_bank_read_ports < 1):
             raise ValueError("buffer_bank_read_ports must be a positive integer")
+        if (not isinstance(self.buffer_bank_write_ports, int)
+                or isinstance(self.buffer_bank_write_ports, bool)
+                or self.buffer_bank_write_ports < 1):
+            raise ValueError("buffer_bank_write_ports must be a positive integer")
         if (not isinstance(self.shared_buffer_minimum_per_vc, int)
                 or isinstance(self.shared_buffer_minimum_per_vc, bool)
                 or self.shared_buffer_minimum_per_vc < 0
@@ -174,6 +179,8 @@ def simulate_vc_router(
     max_reverse_credit_inflight = 0
     bank_read_stalls = 0
     bank_reads = 0
+    bank_write_stalls = 0
+    bank_writes = 0
     grants_by_output: dict[tuple[str, str], int] = defaultdict(int)
     grants_by_input_output: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
     contenders_by_output: dict[tuple[str, str], set[tuple[str, str, int]]] = defaultdict(set)
@@ -262,7 +269,8 @@ def simulate_vc_router(
             credits_returned += 1
             check_credit_pipeline()
 
-        # Complete forward link traversals.
+        # Complete forward link traversals subject to receiver-bank write ports.
+        bank_writes_this_cycle: dict[tuple[str, int], int] = defaultdict(int)
         while events and events[0][0] <= cycle:
             _, _, edge, vc, flit = heappop(events)
             packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
@@ -281,6 +289,19 @@ def simulate_vc_router(
                     del owners[owner_key]
                     del leases[(packet_id, edge)]
             else:
+                if config.buffer_allocation_mode == "fixed":
+                    write_bank = incoming_edge_index[(destination, edge)] * config.virtual_channels + vc
+                elif config.buffer_allocation_mode == "shared":
+                    write_bank = 0
+                else:
+                    write_bank = (incoming_edge_index[(destination, edge)] + vc) % config.buffer_bank_count
+                write_key = (destination, write_bank)
+                if bank_writes_this_cycle[write_key] >= config.buffer_bank_write_ports:
+                    bank_write_stalls += 1
+                    heappush(events, (cycle + 1, next(serial), edge, vc, flit))
+                    continue
+                bank_writes_this_cycle[write_key] += 1
+                bank_writes += 1
                 input_key = (destination, edge[0], vc)
                 queues[input_key].append(
                     (packet_id, flit_index, kind, route, hop + 1,
@@ -533,7 +554,10 @@ def simulate_vc_router(
         "credit_stalls": credit_stalls,
         "bank_read_stalls": bank_read_stalls,
         "bank_reads": bank_reads,
+        "bank_write_stalls": bank_write_stalls,
+        "bank_writes": bank_writes,
         "buffer_bank_read_ports": config.buffer_bank_read_ports,
+        "buffer_bank_write_ports": config.buffer_bank_write_ports,
         "bank_read_mapping": "router_wide_incoming_edge_plus_vc_modulo",
         "credits_reserved": credits_reserved,
         "credits_returned": credits_returned,
@@ -584,6 +608,7 @@ def simulate_vc_router(
             "shared_buffer_minimum_per_vc": config.shared_buffer_minimum_per_vc,
             "buffer_bank_count": config.buffer_bank_count,
             "buffer_bank_read_ports": config.buffer_bank_read_ports,
+            "buffer_bank_write_ports": config.buffer_bank_write_ports,
             "bank_read_mapping": "router_wide_incoming_edge_and_vc_interleaving",
             "buffer_capacity_slots_per_directed_link": (
                 config.input_buffer_depth * config.virtual_channels
