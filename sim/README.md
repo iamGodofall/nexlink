@@ -34,6 +34,13 @@ The second simulator schedules individual flits through directed links. Each dir
 
 This model intentionally has **no finite buffers or backpressure**. It is a flit-event timing model, not a cycle-accurate router/RTL implementation. It cannot establish achievable performance under congestion when buffers fill.
 
+
+### Virtual-channel and switch-allocation primitives
+
+The `router_resources.py` module introduces an executable resource-allocation contract separate from the current finite-buffer timing simulator. Each output port owns a configurable pool of downstream VCs. A granted VC is exclusively owned by one input-VC/packet request until an exact-owner release. Allocation rotates across free VC indices; switch arbitration uses an independent per-output round-robin cursor so persistent contenders cannot win every grant.
+
+This module is deliberately **not yet a complete virtual-channel router**. It does not connect VC ownership to flit queues, credit counters, route computation, crossbar traversal, packet-tail release timing, or a cycle scheduler. Its tests validate allocator exclusivity, idempotent requests, exact-owner release, reuse, and round-robin fairness. The next integration milestone must define packet head/body/tail state and prove that a downstream VC is held until the tail flit releases it.
+
 ## Run
 
 From the repository root:
