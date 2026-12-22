@@ -11,6 +11,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass
 from heapq import heappop, heappush
 from itertools import count
+from math import ceil
 
 from .topology import Topology
 from .traffic import Demand
@@ -270,7 +271,7 @@ def simulate_vc_router(
         """Nearest-rank percentile; empty samples produce zero."""
         if not values:
             return 0
-        rank = max(1, int((fraction * len(values)) + 0.999999999))
+        rank = max(1, ceil(fraction * len(values)))
         return values[min(rank - 1, len(values) - 1)]
 
     output_fairness = {}
