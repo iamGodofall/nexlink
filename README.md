@@ -4,7 +4,7 @@
 
 NEXLINK investigates how heterogeneous compute fabrics can become more measurable, portable, efficient, and adaptable. The programme spans workload-aware fabric intelligence, reproducible architecture exploration, interoperability research, and—where evidence justifies it—new protocol, switch, link, and silicon technology.
 
-NEXLINK does not assume that another proprietary interconnect is what the market needs. It will first prove where existing fabrics fail to meet a measurable customer requirement, then build the smallest defensible solution.
+NEXLINK is not defined by chasing or replacing a particular company or product. It is defined by pushing beyond the current state of the art and creating a better compute-fabric paradigm. Existing technologies are reference points and sources of lessons—not the boundaries of our ambition.
 
 > **Research principle:** measure the system, not the marketing claim. Every performance statement must identify its workload, topology, configuration, measurement method, and evidence.
 
@@ -19,13 +19,13 @@ NEXLINK is an ambitious research programme. The repository distinguishes proposa
 
 ## Mission
 
-**Displace NVLink. Out-engineer the incumbent. Prove every advantage.** NEXLINK is committed to the full system challenge, not just a link-speed contest. The mission and evidence gates are defined in [the competitive thesis](docs/strategy/competitive-thesis.md).
+**Go beyond everyone. Build what comes next.** NEXLINK exists to advance compute interconnect beyond today's architectural, physical, software and operational limits. We will study the best existing systems, challenge their assumptions, explore radically different approaches, and build a new standard of capability. The ambition is not to follow or chase an incumbent. It is to expand what is possible. Every claimed advance must still be demonstrated. See [the research and frontier thesis](docs/strategy/competitive-thesis.md).
 
 ## Why NEXLINK should exist
 
-NEXLINK's initial competitive thesis is an independent fabric-intelligence and reference platform: model workloads and topologies, explain bottlenecks, compare heterogeneous fabric choices, and produce reproducible evidence. A new wire protocol or custom silicon is a possible long-term outcome—not a prerequisite or an unproven marketing claim. See [the competitive thesis and falsification plan](docs/strategy/competitive-thesis.md).
+NEXLINK's research spans new fabric architectures, workload intelligence, routing and switching, collective computation, heterogeneous integration, physical links, system software and custom silicon. Simulation and reference tooling are instruments for discovering and validating the next architecture—not limits on the ultimate product.
 
-NEXLINK must earn adoption through end-to-end application performance, cost per useful work, tail latency, resilience, portability, operational simplicity, and trustworthy evidence. Openness alone is not a customer benefit unless it produces one of these outcomes.
+NEXLINK will pursue advances in end-to-end application performance, cost per useful work, tail latency, resilience, scalability, programmability, energy efficiency, manufacturing feasibility and operational simplicity. We will measure against the strongest available baselines while refusing to let today's products define tomorrow's ceiling.
 
 ## Research scope
 
