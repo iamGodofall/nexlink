@@ -42,3 +42,4 @@ jobs:
           python -m nexlink_sim.cli --model store-forward --topology ring --nodes 4 --traffic all-to-all --flits 4
           python -m nexlink_sim.cli --model flit-pipeline --topology mesh --nodes 3 --traffic permutation --flits 8 --link-latency 2 --router-latency 1
           python -m nexlink_sim.cli --model finite-buffer --topology mesh --nodes 3 --traffic permutation --flits 8 --buffer-depth 4 --link-latency 2 --router-latency 1 --analyze-dependencies
+          python -m nexlink_sim.cli --model vc-router --topology mesh --nodes 3 --traffic permutation --flits 8 --buffer-depth 4 --virtual-channels 2 --link-latency 2 --router-latency 1
