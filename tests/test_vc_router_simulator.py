@@ -187,6 +187,55 @@ class IntegratedVCRouterTests(unittest.TestCase):
         _assert_credit_pipeline_invariants(
             (edge,), 1, {(edge, 0): 2}, {(edge, 0): 7}, queues, events
         )
+        returning = [(4, 1, edge, 0)]
+        _assert_credit_pipeline_invariants(
+            (edge,), 1, {(edge, 0): 3}, {(edge, 0): 7}, {}, [events[0]], returning
+        )
+
+
+    def test_timed_reverse_credit_delays_sender_reuse_and_drains(self):
+        graph = Topology("reverse-credit")
+        graph.add_edge("a", "b")
+        result = simulate_vc_router(
+            graph,
+            (Demand("a", "b", 4),),
+            VCRouterConfig(
+                input_buffer_depth=1,
+                virtual_channels=1,
+                link_latency_cycles=0,
+                router_latency_cycles=0,
+                credit_return_latency_cycles=3,
+            ),
+        )
+        self.assertEqual(result["delivered_flits"], 4)
+        self.assertGreater(result["credit_stalls"], 0)
+        self.assertEqual(result["reverse_credit_events"], 4)
+        self.assertGreater(result["max_reverse_credit_inflight"], 0)
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+        self.assertEqual(result["outstanding_credits"], 0)
+        self.assertEqual(result["credit_pipeline_invariant"], "passed")
+        self.assertEqual(result["vc_ownership"], "all_released")
+
+    def test_reverse_credit_latency_is_independent_of_forward_latency(self):
+        graph = Topology("independent-credit-path")
+        graph.add_edge("a", "b")
+        demand = (Demand("a", "b", 4),)
+        immediate = simulate_vc_router(
+            graph, demand, VCRouterConfig(1, 1, 0, 0, 0)
+        )
+        delayed = simulate_vc_router(
+            graph, demand, VCRouterConfig(1, 1, 0, 0, 2)
+        )
+        self.assertEqual(immediate["packets"][0]["completion_cycle"], 4)
+        self.assertGreater(
+            delayed["packets"][0]["completion_cycle"],
+            immediate["packets"][0]["completion_cycle"],
+        )
+        self.assertEqual(delayed["reverse_credit_events"], 4)
+
+    def test_negative_credit_return_latency_is_rejected(self):
+        with self.assertRaises(ValueError):
+            VCRouterConfig(1, 1, 0, 0, -1)
 
     def test_empty_workload(self):
         result = simulate_vc_router(ring(3), ())

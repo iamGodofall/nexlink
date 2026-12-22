@@ -27,11 +27,12 @@ def main() -> None:
     parser.add_argument("--flits", type=int, default=4, help="flits per packet")
     parser.add_argument("--link-rate", type=int, default=1, help="flits per cycle per directed link")
     parser.add_argument("--router-latency", type=int, default=1, help="cycles between completed hops")
+    parser.add_argument("--credit-return-latency", type=int, default=0, help="vc-router reverse-credit propagation cycles")
     args = parser.parse_args()
 
     if args.nodes < 2:
         parser.error("--nodes must be at least 2")
-    if args.flits < 1 or args.link_rate < 1 or args.router_latency < 0 or args.link_latency < 0 or args.buffer_depth < 1 or args.virtual_channels < 1:
+    if args.flits < 1 or args.link_rate < 1 or args.router_latency < 0 or args.link_latency < 0 or args.credit_return_latency < 0 or args.buffer_depth < 1 or args.virtual_channels < 1:
         parser.error("--flits and --link-rate must be positive; buffer depth must be positive; forward, router, and credit-return latencies cannot be negative")
     if args.model == "flit-pipeline" and args.link_rate != 1:
         parser.error("flit-pipeline currently models exactly one flit per cycle per directed link")
@@ -77,6 +78,7 @@ def main() -> None:
                 args.virtual_channels,
                 args.link_latency,
                 args.router_latency,
+                args.credit_return_latency,
             ),
         )
     if args.analyze_dependencies:

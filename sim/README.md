@@ -25,7 +25,7 @@ The model uses deterministic shortest paths, oldest-ready-first per-output arbit
 Run a bounded-buffer experiment:
 
 ```bash
-PYTHONPATH=sim python -m nexlink_sim.cli --model finite-buffer --topology mesh --nodes 3 --traffic all-to-all --flits 8 --buffer-depth 4 --link-latency 2 --router-latency 1 --analyze-dependencies
+PYTHONPATH=sim python -m nexlink_sim.cli --model finite-buffer --topology mesh --nodes 3 --traffic all-to-all --flits 8 --buffer-depth 4 --link-latency 2 --router-latency 1 --credit-return-latency 3 --analyze-dependencies
 ```
 
 ### Flit-pipelined model
@@ -68,7 +68,7 @@ The `vc_router_simulator.py` model integrates finite per-VC input buffers, packe
 
 A HEAD acquires a downstream VC. BODY flits retain the same lease. TAIL releases the VC only when it leaves the downstream input buffer after being forwarded or consumed—not when it is launched or merely arrives. A one-flit SINGLE packet acquires a VC atomically and releases it on arrival. Every link launch reserves one downstream input-VC credit; forwarding or endpoint consumption returns it. Completion checks that all credits have been returned and all VC leases have been released. Credit return is now a separate timed reverse pipeline. A receiver consumption schedules a credit event; the sender cannot reuse that slot until the event arrives. Configure `credit_return_latency_cycles` independently from forward link propagation and router readiness. The default remains zero to preserve prior experiment behavior. The online invariant monitor reconstructs outstanding reservations from forward flits, receiver input FIFOs, and reverse credits in flight. It checks the sum against reserved occupancy and verifies exclusive ownership for active flits. Results expose invariant-check count, reverse-credit event count, and peak reverse-credit events in flight.
 
-Use `--credit-return-latency 3` for a nonzero reverse path. This remains an abstract timed credit return: it does not model credit-link arbitration, serialization, errors, or multi-hop credit routing, and is not a full state-by-state refinement proof against every transition of `credit_pipeline_model.py`.
+Use `--credit-return-latency 3` for a nonzero reverse path. The online invariant checks per-VC conservation across forward flits, receiver FIFOs, and reverse credits in flight. This remains an abstract timed credit return: it does not model credit-link arbitration, serialization, errors, or multi-hop credit routing, and is not a full state-by-state refinement proof against every transition of `credit_pipeline_model.py`.
 
 Run:
 ```bash
