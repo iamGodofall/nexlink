@@ -17,6 +17,10 @@ class FiniteBufferTests(unittest.TestCase):
         )
         self.assertEqual(result["delivered_flits"], 3)
         self.assertEqual(result["link_transmissions"], 3)
+        self.assertEqual(result["credits_reserved"], 3)
+        self.assertEqual(result["credits_returned"], 3)
+        self.assertEqual(result["outstanding_credits"], 0)
+        self.assertEqual(result["credit_conservation"], "passed")
         self.assertEqual(result["max_input_buffer_occupancy"], 1)
         self.assertEqual(result["packets"][0]["completion_cycle"], 3)
 
@@ -33,6 +37,7 @@ class FiniteBufferTests(unittest.TestCase):
         )
         self.assertEqual(fast["delivered_flits"], 2)
         self.assertGreater(slow["makespan_cycles"], fast["makespan_cycles"])
+        self.assertEqual(slow["credits_reserved"], slow["credits_returned"])
 
     def test_same_output_contention_is_deterministic(self):
         demands = (Demand("n0", "n1", 2), Demand("n0", "n1", 2))
@@ -44,6 +49,19 @@ class FiniteBufferTests(unittest.TestCase):
         )
         self.assertEqual(first, second)
         self.assertEqual(first["delivered_flits"], 4)
+        self.assertEqual(first["credits_reserved"], first["credits_returned"])
+        self.assertEqual(first["outstanding_credits"], 0)
+
+    def test_propagation_occupies_buffer_and_causes_backpressure(self):
+        result = simulate_finite_buffers(
+            ring(4),
+            (Demand("n0", "n2", 4),),
+            BufferedSimulationConfig(input_buffer_depth=1, link_latency_cycles=3, router_latency_cycles=0),
+        )
+        self.assertEqual(result["delivered_flits"], 4)
+        self.assertGreater(result["blocked_credit_cycles"], 0)
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+        self.assertEqual(result["outstanding_credits"], 0)
 
     def test_local_delivery_needs_no_network_hops(self):
         result = simulate_finite_buffers(
