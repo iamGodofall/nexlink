@@ -23,8 +23,10 @@ def main() -> None:
 
     if args.nodes < 2:
         parser.error("--nodes must be at least 2")
-    if args.flits < 1 or args.link_rate < 1 or args.router_latency < 0:
-        parser.error("--flits and --link-rate must be positive; --router-latency cannot be negative")
+    if args.flits < 1 or args.link_rate < 1 or args.router_latency < 0 or args.link_latency < 0:
+        parser.error("--flits and --link-rate must be positive; latencies cannot be negative")
+    if args.model == "flit-pipeline" and args.link_rate != 1:
+        parser.error("flit-pipeline currently models exactly one flit per cycle per directed link")
 
     if args.topology == "ring":
         graph = ring(args.nodes)
