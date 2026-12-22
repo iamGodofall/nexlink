@@ -158,6 +158,7 @@ def simulate_vc_router(
     packet_flit_count = [d.flits for d in demands]
     total_flits = sum(packet_flit_count)
     delivered = 0
+    next_flit_to_deliver = [0 for _ in demands]
     cycle = 0
 
     # Credits are per downstream input VC, addressed by directed edge + VC.
@@ -199,6 +200,7 @@ def simulate_vc_router(
             if len(route) == 1:
                 packet_done[packet_id].extend([demand.release_cycle] * demand.flits)
                 delivered += demand.flits
+                next_flit_to_deliver[packet_id] = demand.flits
                 continue
             for flit_index in range(demand.flits):
                 kind = ("single" if demand.flits == 1 else
@@ -281,6 +283,13 @@ def simulate_vc_router(
             packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
             destination = edge[1]
             if hop == len(route) - 2:
+                if flit_index != next_flit_to_deliver[packet_id]:
+                    raise RuntimeError(
+                        "packet flit order violated: "
+                        f"packet={packet_id}, expected={next_flit_to_deliver[packet_id]}, "
+                        f"received={flit_index}"
+                    )
+                next_flit_to_deliver[packet_id] += 1
                 delivered += 1
                 packet_done[packet_id].append(cycle)
                 packet_first_arrival.setdefault(packet_id, cycle)
@@ -554,6 +563,7 @@ def simulate_vc_router(
         "first_release_cycle": min((d.release_cycle for d in demands), default=0),
         "last_release_cycle": max((d.release_cycle for d in demands), default=0),
         "delivered_flits": delivered,
+        "packet_flit_order": "passed",
         "link_transmissions": link_transmissions,
         "vc_allocations": vc_allocations,
         "vc_allocation_stalls": vc_allocation_stalls,
