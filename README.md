@@ -53,11 +53,11 @@ These boundaries are research proposals, not a frozen specification. See [the ar
 
 - `docs/architecture/` — system architecture and design boundaries
 - `docs/protocol/` — protocol requirements and terminology
-- `docs/research/` — hypotheses, prior art, and evidence policy
+- `docs/research/` — hypotheses, prior art, evidence policy, and biological design principles
 - `docs/benchmarks/` — workload definitions and measurement methodology
 - `docs/roadmap/` — staged engineering plan
 - `docs/strategy/` — customer value, competitive positioning, and falsification criteria
-- `sim/` — topology, traffic, packet/flit/buffered/VC-router simulation, channel-dependency analysis, and experiment CLI
+- `sim/` — topology, traffic, packet/flit/buffered/VC-router simulation, adaptive routing primitives, channel-dependency analysis, and experiment CLI
 - `tests/` — deterministic model tests
 - `CONTRIBUTING.md` — contribution process
 
