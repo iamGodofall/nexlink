@@ -1,10 +1,9 @@
 """Finite-input-buffer flit network model with credit backpressure.
 
-This is a deterministic cycle-stepped research model, not RTL or a complete
-router microarchitecture. Each directed link transmits at most one flit/cycle.
-A receiver input-buffer slot is reserved when a flit launches and released
-when that flit leaves the input buffer (or is delivered at its destination).
-That reservation models end-to-end credits and prevents buffer overflow.
+Cycle-stepped research model. Each directed link transmits at most one flit
+per cycle. A receiver input-buffer slot is reserved at link launch and released
+when the flit leaves that input buffer, or is delivered at its destination.
+Endpoint injection queues are unbounded; router input buffers are finite.
 """
 from __future__ import annotations
 
@@ -36,28 +35,24 @@ def simulate_finite_buffers(
     config: BufferedSimulationConfig = BufferedSimulationConfig(),
     max_cycles: int = 1_000_000,
 ) -> dict[str, object]:
-    """Simulate bounded receiver input queues with credit-based backpressure.
+    """Simulate bounded receiver queues and credit-based backpressure.
 
-    Routing is deterministic shortest path. Each directed link has one-flit
-    per-cycle service. Output arbitration is oldest-ready-first, with stable
-    sequence-number tie breaking. Endpoint injection queues are intentionally
-    modeled as unbounded; router input buffers are finite.
+    Fixed shortest-path routes are used. Per-output arbitration is oldest
+    ready flit first, with stable sequence-number tie breaking. A link has
+    one-flit-per-cycle service; propagation and router delay are separate.
     """
     if max_cycles < 1:
         raise ValueError("max_cycles must be positive")
 
-    # Flit state: (packet id, flit id, route, next hop index, sequence id).
+    # Token: (packet, flit, route, next_hop_index, sequence, ready_cycle).
     source_queues: dict[tuple[str, str], deque] = defaultdict(deque)
     input_queues: dict[tuple[str, str], deque] = defaultdict(deque)
     occupancy: dict[tuple[str, str], int] = defaultdict(int)
     routes = [topology.shortest_path(d.source, d.destination) for d in demands]
     serial = count()
     arrivals: list[tuple[int, int, tuple[str, str], tuple]] = []
-    link_free_at: dict[tuple[str, str], int] = defaultdict(int)
-    router_ready_at: dict[int, int] = defaultdict(int)
     completed: dict[int, list[int]] = defaultdict(list)
     total_flits = sum(d.flits for d in demands)
-    injected = 0
     delivered = 0
     cycle = 0
     max_occupancy = 0
@@ -66,15 +61,22 @@ def simulate_finite_buffers(
 
     for packet_id, demand in enumerate(demands):
         route = routes[packet_id]
-        if len(route) > 1:
+        if len(route) == 1:
+            completed[packet_id].extend([0] * demand.flits)
+            delivered += demand.flits
+        else:
             edge = (route[0], route[1])
             for flit_id in range(demand.flits):
-                token = (packet_id, flit_id, route, 0, next(serial))
-                source_queues[edge].append(token)
-                injected += 1
+                source_queues[edge].append(
+                    (packet_id, flit_id, route, 0, next(serial), 0)
+                )
 
-    # All endpoint flits are presented at cycle zero. The endpoint queue is
-    # unbounded by design; only fabric input buffers are capacity constrained.
+    directed_edges = sorted(
+        (source, destination)
+        for source in topology.nodes
+        for destination in topology.adjacency[source]
+    )
+
     while delivered < total_flits:
         if cycle >= max_cycles:
             raise RuntimeError(
@@ -82,66 +84,9 @@ def simulate_finite_buffers(
                 "possible deadlock or insufficient simulation horizon"
             )
 
+        # Receive arrivals. Reserved credits become occupied input-buffer slots.
         while arrivals and arrivals[0][0] <= cycle:
             _, _, incoming_edge, token = heappop(arrivals)
-            input_queues[incoming_edge].append(token)
-
-        # Each output link gets one arbitration opportunity per cycle.
-        for edge in sorted(topology.adjacency[u] and (u, v) for u in topology.nodes for v in topology.adjacency[u]):
-            source, destination = edge
-            if link_free_at[edge] > cycle:
-                continue
-
-            candidates = []
-            source_queue = source_queues[edge]
-            if source_queue:
-                candidates.append((source_queue[0][4], "source", edge, source_queue[0]))
-
-            for incoming_edge, queue in input_queues.items():
-                if not queue:
-                    continue
-                token = queue[0]
-                _, _, route, hop_index, sequence_id = token
-                if route[hop_index] == source and route[hop_index + 1] == destination:
-                    candidates.append((sequence_id, "input", incoming_edge, token))
-
-            if not candidates:
-                continue
-
-            downstream_occupancy = occupancy[edge]
-            if downstream_occupancy >= config.input_buffer_depth:
-                blocked_credit_cycles += 1
-                continue
-
-            _, origin, origin_edge, token = min(candidates, key=lambda item: item[0])
-            packet_id, flit_id, route, hop_index, sequence_id = token
-
-            if origin == "source":
-                source_queues[origin_edge].popleft()
-            else:
-                input_queues[origin_edge].popleft()
-                occupancy[origin_edge] -= 1
-
-            occupancy[edge] += 1
-            max_occupancy = max(max_occupancy, occupancy[edge])
-            link_free_at[edge] = cycle + 1
-            link_transmissions += 1
-
-            next_hop = hop_index + 1
-            arrival_cycle = cycle + 1 + config.link_latency_cycles
-            if next_hop == len(route) - 1:
-                heappush(arrivals, (arrival_cycle, next(sequence), edge, ("deliver", packet_id, flit_id, route, next_hop, sequence_id)))
-            else:
-                next_token = (packet_id, flit_id, route, next_hop, sequence_id)
-                heappush(arrivals, (arrival_cycle, next(sequence), edge, next_token))
-
-        # Deliver completed flits when their final link propagation elapses.
-        # Non-final arrivals enter the bounded input queue without changing
-        # occupancy: the slot was reserved at link launch.
-        due = []
-        while arrivals and arrivals[0][0] <= cycle:
-            due.append(heappop(arrivals))
-        for arrival_cycle, order, incoming_edge, token in due:
             if token[0] == "deliver":
                 _, packet_id, flit_id, route, hop_index, sequence_id = token
                 occupancy[incoming_edge] -= 1
@@ -149,6 +94,66 @@ def simulate_finite_buffers(
                 delivered += 1
             else:
                 input_queues[incoming_edge].append(token)
+
+        # One arbitration and one transmission opportunity per directed link.
+        for edge in directed_edges:
+            source, destination = edge
+            candidates = []
+            queue = source_queues[edge]
+            if queue:
+                candidates.append((queue[0][4], "source", edge, queue[0]))
+
+            for incoming_edge, input_queue in input_queues.items():
+                if not input_queue:
+                    continue
+                token = input_queue[0]
+                _, _, route, hop_index, sequence_id, ready_cycle = token
+                if (
+                    ready_cycle <= cycle
+                    and route[hop_index] == source
+                    and route[hop_index + 1] == destination
+                ):
+                    candidates.append((sequence_id, "input", incoming_edge, token))
+
+            if not candidates:
+                continue
+            if occupancy[edge] >= config.input_buffer_depth:
+                blocked_credit_cycles += 1
+                continue
+
+            _, origin, origin_edge, token = min(candidates, key=lambda item: item[0])
+            packet_id, flit_id, route, hop_index, sequence_id, ready_cycle = token
+
+            if origin == "source":
+                source_queues[origin_edge].popleft()
+            else:
+                input_queues[origin_edge].popleft()
+                occupancy[origin_edge] -= 1
+
+            # Reserve the downstream receiver's slot before launching the flit.
+            occupancy[edge] += 1
+            max_occupancy = max(max_occupancy, occupancy[edge])
+            link_transmissions += 1
+
+            next_hop = hop_index + 1
+            arrival_cycle = cycle + 1 + config.link_latency_cycles
+            if next_hop == len(route) - 1:
+                arrival_token = (
+                    "deliver", packet_id, flit_id, route, next_hop, sequence_id
+                )
+            else:
+                arrival_token = (
+                    packet_id,
+                    flit_id,
+                    route,
+                    next_hop,
+                    sequence_id,
+                    arrival_cycle + config.router_latency_cycles,
+                )
+            heappush(
+                arrivals,
+                (arrival_cycle, next(serial), edge, arrival_token),
+            )
 
         cycle += 1
 
