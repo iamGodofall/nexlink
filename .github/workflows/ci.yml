@@ -1,0 +1,45 @@
+name: NEXLINK validation
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexlink-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-validation:
+    name: Python tests and static checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Compile source and tests
+        run: python -m compileall -q sim tests
+
+      - name: Run unit tests
+        env:
+          PYTHONPATH: sim
+        run: python -m unittest discover -s tests -v
+
+      - name: Run deterministic smoke experiments
+        env:
+          PYTHONPATH: sim
+        run: |
+          python -m nexlink_sim.cli --model store-forward --topology ring --nodes 4 --traffic all-to-all --flits 4
+          python -m nexlink_sim.cli --model flit-pipeline --topology mesh --nodes 3 --traffic permutation --flits 8 --link-latency 2 --router-latency 1
+          python -m nexlink_sim.cli --model finite-buffer --topology mesh --nodes 3 --traffic permutation --flits 8 --buffer-depth 4 --link-latency 2 --router-latency 1 --analyze-dependencies
