@@ -107,7 +107,7 @@ class FiniteMarkovKernel:
         *,
         allowed_transitions: Mapping[Hashable, Iterable[Hashable]] | None = None,
     ) -> Iterable["FiniteMarkovKernel"]:
-        """Enumerate all deterministic kernels; count is n**n for n states."""
+        """Enumerate deterministic policies over allowed transitions."""
         ordered = tuple(states)
         if not ordered or len(set(ordered)) != len(ordered):
             raise ValueError("states must be nonempty and unique")
@@ -116,15 +116,20 @@ class FiniteMarkovKernel:
         else:
             if set(allowed_transitions) != set(ordered):
                 raise ValueError("allowed_transitions must define every state")
-            allowed = {
-                state: tuple(target for target in ordered
-                             if target in set(allowed_transitions[state]))
+            raw_allowed = {
+                state: frozenset(allowed_transitions[state])
                 for state in ordered
             }
-            if any(not targets for targets in allowed.values()):
+            if any(not targets for targets in raw_allowed.values()):
                 raise ValueError("each state needs at least one allowed target")
-            if any(not set(allowed[state]) <= set(ordered) for state in ordered):
+            if any(not targets <= set(ordered)
+                   for targets in raw_allowed.values()):
                 raise ValueError("allowed target outside state space")
+            allowed = {
+                state: tuple(target for target in ordered
+                             if target in raw_allowed[state])
+                for state in ordered
+            }
         choices_by_state = [allowed[state] for state in ordered]
         for choices in product(*choices_by_state):
             rows = {
