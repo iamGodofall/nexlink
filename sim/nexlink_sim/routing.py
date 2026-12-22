@@ -58,9 +58,9 @@ def select_minimal_next_hop(
       congestion_weight * (occupied_slots / buffer_capacity)
       + vc_pressure_weight * (1 - free_vcs / total_vcs)
 
-    Missing telemetry is treated conservatively as an empty buffer with all
-    VCs free; callers should supply complete, synchronized snapshots in a
-    real router. The function is deterministic for a given snapshot.
+    Missing telemetry is treated pessimistically as a full buffer with no free
+    VCs; callers should supply complete, synchronized snapshots in a real
+    router. The function is deterministic for a given snapshot.
     """
     if buffer_capacity < 1 or total_vcs < 1:
         raise ValueError("buffer_capacity and total_vcs must be positive")
@@ -76,8 +76,8 @@ def select_minimal_next_hop(
     scored: list[dict[str, object]] = []
     for neighbor in candidates:
         channel = (current, neighbor)
-        occupied = buffer_occupancy.get(channel, 0)
-        available_vcs = free_vcs.get(channel, total_vcs)
+        occupied = buffer_occupancy.get(channel, buffer_capacity)
+        available_vcs = free_vcs.get(channel, 0)
         if not 0 <= occupied <= buffer_capacity:
             raise ValueError(f"buffer occupancy out of range for {channel}")
         if not 0 <= available_vcs <= total_vcs:
