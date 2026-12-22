@@ -51,7 +51,8 @@ def main() -> None:
     result["experiment"] = {
         "topology": args.topology,
         "nodes": len(graph.nodes),
-        "traffic": args.traffic,\n        "model": args.model,
+        "traffic": args.traffic,
+        "model": args.model,
     }
     print(json.dumps(result, indent=2, sort_keys=True))
 
