@@ -107,3 +107,16 @@ The store-and-forward and unbounded flit-pipeline models do not include finite b
 6. Calibrate against FPGA measurements when a demonstrator exists.
 
 Never interpret offered load as achieved throughput or simulation as physical hardware performance.
+
+
+### Exact-rational positive-geometry prototype
+
+`nexlink_sim/positive_geometry.py` contains a small exact-arithmetic vertex enumerator for bounded polytopes represented by equalities and inequalities (`E x = e`, `G x <= h`). It uses `fractions.Fraction`, checks every candidate against all original constraints, and reports which named inequalities are tight at each vertex.
+
+The first fixtures are a two-path diamond (a 1-simplex) and a two-commodity shared-bottleneck allocation (a triangle). Run its tests with:
+
+```bash
+PYTHONPATH=sim python -m unittest discover -s tests -p 'test_positive_geometry.py' -v
+```
+
+This is intentionally a tiny-instance research prototype: active-set enumeration is combinatorial, boundedness is assumed rather than proved, and the implementation does not yet compute facets, canonical forms, residues, or triangulations. It is not a general polyhedral solver or a router.
