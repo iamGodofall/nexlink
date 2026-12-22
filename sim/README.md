@@ -6,22 +6,17 @@ The workbench is an executable, deterministic network-modeling environment.
 
 ### Topology and offered-load estimator
 
-The package provides ring, 2-D mesh, 2-D torus, and fully connected graph constructors; deterministic breadth-first shortest paths; all-to-all and permutation traffic demands; and per-edge offered-flit load analysis.
+Ring, 2-D mesh, 2-D torus, and fully connected graph constructors; deterministic breadth-first shortest paths; all-to-all and permutation traffic demands; and per-edge offered-flit load analysis.
 
-### Packet-level store-and-forward simulator
+### Packet-level store-and-forward model
 
-The simulator accounts for:
-- packet serialization using a configurable integer flits-per-cycle link rate;
-- independent full-duplex directed links;
-- deterministic contention in demand-input order;
-- per-hop router delay;
-- packet routes, completion cycles, latency, makespan, and effective delivered flits per cycle.
+Accounts for packet serialization, independent full-duplex directed links, deterministic demand-order contention, and per-hop router delay. A packet must finish serialization on one link before proceeding to the next.
 
-This is a **cycle-accounted packet-level store-and-forward model**, not a flit-level or cycle-accurate RTL model. Each packet must finish serialization on one link before proceeding to the next. Packets are injected at cycle zero and demand order is the deterministic tie-breaker.
+### Flit-pipelined model
 
-## Explicit limitations
+The second simulator schedules individual flits through directed links. Each directed link serves one flit per cycle; propagation latency is modeled separately from serialization, so a packet's flits can pipeline across successive hops. Contention is deterministic, using event-ready time and insertion order.
 
-The model does not yet include finite input/output buffers, flit-level pipelining, switch crossbar arbitration, virtual channels, credit-based flow control, adaptive routing, congestion feedback, deadlock analysis, retries, packet loss, link errors, clock-domain crossings, PHY overhead, power, area, or thermal effects. It must not be used to claim physical hardware performance.
+This model intentionally has **no finite buffers or backpressure**. It is a flit-event timing model, not a cycle-accurate router/RTL implementation. It cannot establish achievable performance under congestion when buffers fill.
 
 ## Run
 
@@ -29,18 +24,27 @@ From the repository root:
 
 ```bash
 PYTHONPATH=sim python -m unittest discover -s tests -v
-PYTHONPATH=sim python -m nexlink_sim.cli --topology ring --nodes 4 --traffic all-to-all --flits 4
+
+# Packet store-and-forward
+PYTHONPATH=sim python -m nexlink_sim.cli --model store-forward --topology ring --nodes 4 --traffic all-to-all --flits 4
+
+# Flit pipeline: one flit/cycle/directed link
+PYTHONPATH=sim python -m nexlink_sim.cli --model flit-pipeline --topology mesh --nodes 3 --traffic permutation --flits 8 --link-latency 2 --router-latency 1
 ```
 
-The CLI emits a JSON result bundle suitable for saving and comparing experiments. Record the exact command and source revision alongside any retained result.
+The CLI emits JSON result bundles. Retain the exact command, source revision, model name, and configuration with every experiment.
+
+## Current limitations
+
+Neither model currently includes finite input/output buffers, switch crossbar arbitration, virtual channels, credit-based flow control, adaptive routing, congestion feedback, deadlock analysis, retries, packet loss, link errors, clock-domain crossings, PHY overhead, power, area, or thermal effects. The flit model assumes one flit per cycle on every directed link and has no backpressure. Neither model is hardware evidence.
 
 ## Research sequence
 
-1. Validate graph construction and deterministic routing.
-2. Model packet serialization, directed-link contention, and router delay.
-3. Add flit-level pipeline behavior, finite queues, and explicit arbitration.
-4. Add virtual channels, credit flow control, and deadlock analysis.
-5. Add workload traces, adaptive routing, and reproducible result bundles.
-6. Calibrate model assumptions against published data and, later, FPGA measurements.
+1. Validate graph construction, routing, and deterministic scheduling.
+2. Add finite queues, explicit input/output buffering, and arbitration.
+3. Add virtual channels, credit flow control, and deadlock analysis.
+4. Add adaptive routing, congestion feedback, and workload traces.
+5. Validate model behavior against analytical bounds and published systems.
+6. Calibrate against FPGA measurements when a demonstrator exists.
 
-Never interpret offered load as achieved throughput or simulated behavior as physical hardware performance.
+Never interpret offered load as achieved throughput or simulation as physical hardware performance.
