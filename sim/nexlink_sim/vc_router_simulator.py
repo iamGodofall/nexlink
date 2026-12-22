@@ -77,6 +77,7 @@ def simulate_vc_router(
     max_occupancy = 0
     grants_by_output: dict[tuple[str, str], int] = defaultdict(int)
     grants_by_input_output: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
+    contenders_by_output: dict[tuple[str, str], set[tuple[str, str, int]]] = defaultdict(set)
     packet_first_arrival: dict[int, int] = {}
 
     for packet_id, demand in enumerate(demands):
@@ -150,6 +151,7 @@ def simulate_vc_router(
                     candidates.append((input_key, flit))
             if not candidates:
                 continue
+            contenders_by_output[edge].update(key for key, _ in candidates)
 
             # Round-robin among currently eligible input virtual channels.
             candidates.sort(key=lambda item: item[0])
@@ -276,10 +278,8 @@ def simulate_vc_router(
 
     output_fairness = {}
     for edge in sorted(grants_by_output):
-        contenders = sorted(
-            key for (output, key) in grants_by_input_output if output == edge
-        )
-        counts = [grants_by_input_output[(edge, key)] for key in contenders]
+        contenders = sorted(contenders_by_output[edge])
+        counts = [grants_by_input_output.get((edge, key), 0) for key in contenders]
         total = sum(counts)
         squares = sum(value * value for value in counts)
         output_fairness[f"{edge[0]}->{edge[1]}"] = {
@@ -288,6 +288,7 @@ def simulate_vc_router(
                 f"{key[0]}:{key[1]}:vc{key[2]}": grants_by_input_output[(edge, key)]
                 for key in contenders
             },
+            "contending_input_queue_count": len(contenders),
         }
 
     return {
