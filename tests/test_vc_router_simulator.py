@@ -1,0 +1,88 @@
+import unittest
+
+from nexlink_sim.topology import Topology, ring
+from nexlink_sim.traffic import Demand
+from nexlink_sim.vc_router_simulator import VCRouterConfig, simulate_vc_router
+
+
+class IntegratedVCRouterTests(unittest.TestCase):
+    def test_single_hop_packet_conserves_credits_and_releases_vc(self):
+        result = simulate_vc_router(
+            ring(4),
+            (Demand("n0", "n1", 3),),
+            VCRouterConfig(input_buffer_depth=1, virtual_channels=1,
+                           link_latency_cycles=0, router_latency_cycles=0),
+        )
+        self.assertEqual(result["delivered_flits"], 3)
+        self.assertEqual(result["link_transmissions"], 3)
+        self.assertEqual(result["credits_reserved"], 3)
+        self.assertEqual(result["credits_returned"], 3)
+        self.assertEqual(result["outstanding_credits"], 0)
+        self.assertEqual(result["vc_ownership"], "all_released")
+        self.assertEqual(result["packets"][0]["completion_cycle"], 3)
+
+    def test_multihop_packet_retains_packet_order_and_completes(self):
+        result = simulate_vc_router(
+            ring(4),
+            (Demand("n0", "n2", 4),),
+            VCRouterConfig(2, 2, 0, 0),
+        )
+        self.assertEqual(result["delivered_flits"], 4)
+        self.assertEqual(result["link_transmissions"], 8)
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+        self.assertEqual(result["vc_ownership"], "all_released")
+
+    def test_single_flit_packet_uses_atomic_vc_lease(self):
+        result = simulate_vc_router(
+            ring(3),
+            (Demand("n0", "n1", 1),),
+            VCRouterConfig(2, 1, 0, 0),
+        )
+        self.assertEqual(result["vc_allocations"], 1)
+        self.assertEqual(result["delivered_flits"], 1)
+        self.assertEqual(result["vc_ownership"], "all_released")
+
+    def test_shared_output_uses_multiple_input_queues_and_vcs(self):
+        graph = Topology("merge")
+        graph.add_edge("a", "r")
+        graph.add_edge("b", "r")
+        graph.add_edge("r", "d")
+        result = simulate_vc_router(
+            graph,
+            (Demand("a", "d", 3), Demand("b", "d", 3)),
+            VCRouterConfig(input_buffer_depth=2, virtual_channels=2,
+                           link_latency_cycles=0, router_latency_cycles=0),
+        )
+        self.assertEqual(result["delivered_flits"], 6)
+        self.assertEqual(result["output_grants"]["r->d"], 6)
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+        self.assertEqual(result["vc_ownership"], "all_released")
+
+    def test_credit_backpressure_is_observable(self):
+        result = simulate_vc_router(
+            ring(4),
+            (Demand("n0", "n2", 5),),
+            VCRouterConfig(input_buffer_depth=1, virtual_channels=1,
+                           link_latency_cycles=3, router_latency_cycles=0),
+        )
+        self.assertEqual(result["delivered_flits"], 5)
+        self.assertGreater(result["credit_stalls"], 0)
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+
+    def test_empty_workload(self):
+        result = simulate_vc_router(ring(3), ())
+        self.assertEqual(result["delivered_flits"], 0)
+        self.assertEqual(result["makespan_cycles"], 0)
+        self.assertEqual(result["vc_ownership"], "all_released")
+
+    def test_invalid_configuration_and_horizon(self):
+        with self.assertRaises(ValueError):
+            VCRouterConfig(0, 1, 0, 0)
+        with self.assertRaises(ValueError):
+            VCRouterConfig(1, 0, 0, 0)
+        with self.assertRaises(ValueError):
+            simulate_vc_router(ring(3), (), max_cycles=0)
+
+
+if __name__ == "__main__":
+    unittest.main()
