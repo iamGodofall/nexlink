@@ -198,3 +198,8 @@ and experiment makespan remain absolute. Traffic helpers generate synchronized
 incast, phase-aligned periodic streams and burst trains. These are open-loop
 workloads; endpoint injection remains unbounded. See
 [scheduled traffic experiments](../docs/research/scheduled-traffic.md).
+
+
+### Shared receiver-buffer pool with protected VC guarantees
+
+`nexlink_sim/shared_buffer_model.py` explores a shared physical-capacity abstraction with per-VC minimum guarantees. A new slot is admitted only if the grant leaves enough free capacity to satisfy every other VC's unmet minimum. This permits borrowing of otherwise unreserved capacity without consuming another VC's protected guarantee. Packet ownership remains exclusive per VC and TAIL releases only on receiver consumption. The model exhaustively checks total capacity, ownership, FIFO order and guarantee preservation. It is not yet integrated into the timed router and provides no measured throughput, SRAM area, timing, power or fairness advantage. See [shared buffer pool research](../docs/research/shared-buffer-pool.md).
