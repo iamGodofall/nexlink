@@ -58,6 +58,24 @@ class IntegratedVCRouterTests(unittest.TestCase):
         self.assertEqual(result["credits_reserved"], result["credits_returned"])
         self.assertEqual(result["vc_ownership"], "all_released")
 
+    def test_independent_endpoint_flows_do_not_head_of_line_block(self):
+        graph = Topology("independent-egress")
+        graph.add_edge("a", "r")
+        graph.add_edge("r", "d")
+        graph.add_edge("a", "s")
+        graph.add_edge("s", "e")
+        result = simulate_vc_router(
+            graph,
+            (Demand("a", "d", 4), Demand("a", "e", 1)),
+            VCRouterConfig(input_buffer_depth=4, virtual_channels=1,
+                           link_latency_cycles=0, router_latency_cycles=0),
+        )
+        self.assertEqual(result["delivered_flits"], 5)
+        # The one-flit flow uses a different egress and must progress while
+        # the four-flit flow is still being serialized on a->r.
+        self.assertEqual(result["packets"][1]["completion_cycle"], 2)
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+
     def test_credit_backpressure_is_observable(self):
         result = simulate_vc_router(
             ring(4),
