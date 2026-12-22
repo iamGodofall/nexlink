@@ -11,7 +11,7 @@ The objective is not to reproduce a single vendor's implementation. It is to res
 ## Status
 
 - **Phase:** Architecture research and specification
-- **Implementation:** Topology/load model, packet store-and-forward simulator, and flit-pipelined event simulator (early research models)
+- **Implementation:** Topology/load model, packet store-and-forward simulator, unbounded flit-pipeline model, channel-dependency analysis, and finite-input-buffer credit-backpressure model (early research models)
 - **Hardware:** No NEXLINK silicon or validated physical link exists yet
 - **Benchmarks:** No NEXLINK performance claims have been established
 
@@ -46,7 +46,7 @@ These boundaries are research proposals, not a frozen specification. See [the ar
 - `docs/research/` — hypotheses, prior art, and evidence policy
 - `docs/benchmarks/` — workload definitions and measurement methodology
 - `docs/roadmap/` — staged engineering plan
-- `sim/` — topology, traffic, packet/flit simulation, channel-dependency analysis, and experiment CLI
+- `sim/` — topology, traffic, packet/flit/buffered simulation, channel-dependency analysis, and experiment CLI
 - `tests/` — deterministic model tests
 - `CONTRIBUTING.md` — contribution process
 
