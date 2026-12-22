@@ -124,12 +124,8 @@ def simulate_vc_router(
                     (packet_id, flit_index, kind, route, hop + 1,
                      sequence_id, cycle + config.router_latency_cycles)
                 )
-            if kind in ("tail", "single"):
-                owner_key = (edge, vc)
-                if owners.get(owner_key) != packet_id:
-                    raise RuntimeError("VC ownership mismatch at packet-tail arrival")
-                del owners[owner_key]
-                del leases[(packet_id, edge)]
+            # The receiver still owns this VC while the tail is buffered.
+            # Release occurs when the tail is consumed or forwarded below.
 
         # Each directed output gets at most one flit traversal per cycle.
         for edge in directed_outputs:
@@ -206,6 +202,17 @@ def simulate_vc_router(
                     raise RuntimeError("input credit underflow")
                 occupancy[credit_key] -= 1
                 credits_returned += 1
+
+                # The upstream-owned downstream VC remains leased until this
+                # packet's tail leaves the receiver input buffer. Releasing at
+                # arrival would allow a second packet to share a VC still
+                # occupied by the first packet's tail.
+                if kind in ("tail", "single"):
+                    owner_key = (incoming_edge, input_key[2])
+                    if owners.get(owner_key) != packet_id:
+                        raise RuntimeError("VC ownership mismatch at tail consumption")
+                    del owners[owner_key]
+                    del leases[(packet_id, incoming_edge)]
 
             occupancy[(edge, selected_vc)] += 1
             credits_reserved += 1
