@@ -55,3 +55,8 @@ A multi-flow regression sends two packets over one incoming link and then toward
 Receiver-side writes are constrained separately from router-side reads. Each intermediate flit arrival must acquire one write port in its mapped router bank. If the bank has exhausted its per-cycle write ports, the forward event remains reserved and is deferred by one cycle; it is not dropped and its credit is not returned. Results expose `bank_writes` and `bank_write_stalls`, with configurable `buffer_bank_write_ports`.
 
 The regression creates simultaneous arrivals at one router from independent incoming links. A single shared bank with one write port serializes those arrivals; two banks can accept them independently under the test's VC/bank mapping. This demonstrates the explicit port constraint, not a general physical-design advantage. SRAM macro behaviour, read/write same-cycle semantics, banking area, wires, clock frequency, write-data routing and physical power remain unmodelled.
+
+
+## Read-port contention: evidence status
+
+The current multi-input/multi-output workload did not reliably create simultaneous eligible reads to the same bank. The read-port counter and mapping remain implemented, but this experiment is not evidence that bank-count changes reduce read stalls. The regression was removed rather than retaining an assertion the workload does not support. A dedicated concurrent-read microbenchmark must first establish simultaneous eligibility, validate arbitration and packet ordering, and only then compare bank configurations. No read-port performance advantage is claimed.
