@@ -118,6 +118,14 @@ def simulate_vc_router(
                 packet_first_arrival.setdefault(packet_id, cycle)
                 occupancy[(edge, vc)] -= 1
                 credits_returned += 1
+                # A destination consumes the flit at arrival, so its tail
+                # releases the VC immediately (there is no router input queue).
+                if kind in ("tail", "single"):
+                    owner_key = (edge, vc)
+                    if owners.get(owner_key) != packet_id:
+                        raise RuntimeError("VC ownership mismatch at destination consumption")
+                    del owners[owner_key]
+                    del leases[(packet_id, edge)]
             else:
                 input_key = (destination, edge[0], vc)
                 queues[input_key].append(
