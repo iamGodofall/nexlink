@@ -41,3 +41,10 @@ The integrated router now has a third logical allocation mode, `banked`. It part
 This is still an allocation abstraction, **not** an SRAM implementation. It does not yet model bank read/write ports, simultaneous accesses, crossbar bandwidth, bank conflicts, allocator pipeline stages, wire delay, area, power, or physical timing. The tests establish accounting and a bounded borrowing case only. They do not establish that banking improves performance or PPA.
 
 Example configuration: `VCRouterConfig(input_buffer_depth=2, virtual_channels=4, buffer_allocation_mode="banked", buffer_bank_count=2, shared_buffer_minimum_per_vc=1)`. Compare fixed, banked and shared modes with identical aggregate capacity and traffic; report both gains and capacity stranded in other banks.
+
+
+## Finite bank read-port contention
+
+The integrated model now limits reads from each input-buffer bank per cycle. A bank is scoped to one incoming directed link and a VC group: fixed mode maps each VC to its own bank, shared mode maps all VCs to one bank, and banked mode uses `vc_index % buffer_bank_count`. The `buffer_bank_read_ports` setting limits how many buffered flits can be read from that bank in one cycle. A blocked eligible input increments `bank_read_stalls`; successful reads increment `bank_reads`. Endpoint LOCAL injection queues are outside this receiver-SRAM model.
+
+A multi-flow regression sends two packets over one incoming link and then toward different outputs. With one shared bank and one read port, simultaneous forwarding requests contend; splitting the VCs across two banks removes that particular conflict. This establishes the expected behaviour of the explicit port abstraction, not a general throughput advantage. The model still does not represent write-port conflicts, SRAM macro timing, crossbar contention, allocator pipeline depth, bank physical placement, wires, area, power, or clock frequency. A real implementation may trade extra banks and ports for area and routing cost.

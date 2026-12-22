@@ -27,6 +27,7 @@ class VCRouterConfig:
     buffer_allocation_mode: str = "fixed"
     shared_buffer_minimum_per_vc: int = 1
     buffer_bank_count: int = 2
+    buffer_bank_read_ports: int = 1
 
     def __post_init__(self) -> None:
         if self.input_buffer_depth < 1 or self.virtual_channels < 1:
@@ -42,6 +43,10 @@ class VCRouterConfig:
                 or self.buffer_bank_count < 1
                 or self.buffer_bank_count > self.virtual_channels):
             raise ValueError("buffer_bank_count must be an integer in [1, virtual_channels]")
+        if (not isinstance(self.buffer_bank_read_ports, int)
+                or isinstance(self.buffer_bank_read_ports, bool)
+                or self.buffer_bank_read_ports < 1):
+            raise ValueError("buffer_bank_read_ports must be a positive integer")
         if (not isinstance(self.shared_buffer_minimum_per_vc, int)
                 or isinstance(self.shared_buffer_minimum_per_vc, bool)
                 or self.shared_buffer_minimum_per_vc < 0
@@ -167,6 +172,8 @@ def simulate_vc_router(
     max_occupancy = 0
     reverse_credit_events = 0
     max_reverse_credit_inflight = 0
+    bank_read_stalls = 0
+    bank_reads = 0
     grants_by_output: dict[tuple[str, str], int] = defaultdict(int)
     grants_by_input_output: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
     contenders_by_output: dict[tuple[str, str], set[tuple[str, str, int]]] = defaultdict(set)
@@ -273,6 +280,10 @@ def simulate_vc_router(
             # Release occurs when the tail is consumed or forwarded below.
             check_credit_pipeline()
 
+        # Input-buffer banks have a finite number of read ports per cycle.
+        # LOCAL endpoint queues are deliberately outside this SRAM abstraction.
+        bank_reads_this_cycle: dict[tuple[tuple[str, str], int], int] = defaultdict(int)
+
         # Each directed output gets at most one flit traversal per cycle.
         for edge in directed_outputs:
             src, dst = edge
@@ -308,6 +319,19 @@ def simulate_vc_router(
             selected_vc = None
             for input_key, flit in ordered:
                 packet_id, _, kind, route, hop, _, _ = flit
+                if input_key[1] != "LOCAL":
+                    incoming_edge = (input_key[1], input_key[0])
+                    if config.buffer_allocation_mode == "fixed":
+                        read_bank_count = config.virtual_channels
+                    elif config.buffer_allocation_mode == "shared":
+                        read_bank_count = 1
+                    else:
+                        read_bank_count = config.buffer_bank_count
+                    read_bank = input_key[2] % read_bank_count
+                    read_key = (incoming_edge, read_bank)
+                    if bank_reads_this_cycle[read_key] >= config.buffer_bank_read_ports:
+                        bank_read_stalls += 1
+                        continue
                 lease_key = (packet_id, edge)
                 if kind in ("head", "single"):
                     vc = leases.get(lease_key)
@@ -358,6 +382,17 @@ def simulate_vc_router(
             input_key, flit = selected
             packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
             queues[input_key].popleft()
+            if input_key[1] != "LOCAL":
+                incoming_edge = (input_key[1], input_key[0])
+                if config.buffer_allocation_mode == "fixed":
+                    read_bank_count = config.virtual_channels
+                elif config.buffer_allocation_mode == "shared":
+                    read_bank_count = 1
+                else:
+                    read_bank_count = config.buffer_bank_count
+                read_bank = input_key[2] % read_bank_count
+                bank_reads_this_cycle[(incoming_edge, read_bank)] += 1
+                bank_reads += 1
 
             # Returning the credit of the input VC as this router consumes it.
             if input_key[1] != "LOCAL":
@@ -488,6 +523,9 @@ def simulate_vc_router(
         "vc_allocations": vc_allocations,
         "vc_allocation_stalls": vc_allocation_stalls,
         "credit_stalls": credit_stalls,
+        "bank_read_stalls": bank_read_stalls,
+        "bank_reads": bank_reads,
+        "buffer_bank_read_ports": config.buffer_bank_read_ports,
         "credits_reserved": credits_reserved,
         "credits_returned": credits_returned,
         "outstanding_credits": outstanding,
@@ -536,6 +574,7 @@ def simulate_vc_router(
             "buffer_allocation_mode": config.buffer_allocation_mode,
             "shared_buffer_minimum_per_vc": config.shared_buffer_minimum_per_vc,
             "buffer_bank_count": config.buffer_bank_count,
+            "buffer_bank_read_ports": config.buffer_bank_read_ports,
             "buffer_capacity_slots_per_directed_link": (
                 config.input_buffer_depth * config.virtual_channels
             ),
