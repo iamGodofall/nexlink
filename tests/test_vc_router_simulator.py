@@ -189,7 +189,7 @@ class IntegratedVCRouterTests(unittest.TestCase):
         )
         returning = [(4, 1, edge, 0)]
         _assert_credit_pipeline_invariants(
-            (edge,), 1, {(edge, 0): 3}, {(edge, 0): 7}, {}, [events[0]], returning
+            (edge,), 1, {(edge, 0): 3}, {(edge, 0): 7}, queues, [events[0]], returning
         )
 
 
