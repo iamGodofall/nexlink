@@ -139,3 +139,8 @@ The sublinear exponent addresses a defect found in the original linear update: c
 ### Constrained Markov policy geometry
 
 `nexlink_sim/markov_kernel.py` supports an allowed-transition relation for finite Markov controllers. Forbidden transitions must have exactly zero probability. For state i with k_i allowed successors, the policy-space dimension is `sum_i(k_i - 1)` and the deterministic policy count is `product_i k_i`. This is a product of simplices and a constrained face of the unrestricted Markov-kernel polytope. It encodes local action admissibility only; global safety and liveness require separate verification.
+
+
+### Exact stochastic action safety filter
+
+`nexlink_sim/safety_filter.py` projects a finite proposed action distribution onto an explicit allowed-action set using exact rational arithmetic. Forbidden actions receive zero probability; remaining legal mass is renormalized exactly. If all proposed mass is forbidden, an explicitly configured legal fallback receives probability one. This is a one-step action shield only—not a proof of temporal invariants, deadlock freedom, starvation freedom, or correctness of the admissible-action set. See [the safety-filter research note](../docs/research/exact-action-safety-filter.md).
