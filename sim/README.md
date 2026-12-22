@@ -14,7 +14,7 @@ Accounts for packet serialization, independent full-duplex directed links, deter
 
 ### Channel-dependency analysis
 
-The routing-analysis module converts route sequences into a directed channel-dependency graph and uses strongly connected components to flag cyclic dependencies. A cycle is a **potential** deadlock condition for common wormhole-style resource allocation, not proof that a specific implementation deadlocks. The analysis applies only to the supplied route set and does not yet model virtual-channel allocation or buffer/credit state.
+The routing-analysis module converts route sequences into a directed channel-dependency graph and uses strongly connected components to flag cyclic dependencies. The CLI analysis mode now examines one deterministic shortest path for every ordered source-destination pair, rather than only the traffic sample. It still does not enumerate equal-cost alternatives or adaptive/fault-recovery routes. A cycle is a **potential** deadlock condition for common wormhole-style resource allocation, not proof that a specific implementation deadlocks. The analysis applies only to the supplied route set and does not yet model virtual-channel allocation or buffer/credit state.
 
 ### Flit-pipelined model
 
@@ -40,7 +40,7 @@ The CLI emits JSON result bundles. Retain the exact command, source revision, mo
 
 ## Current limitations
 
-Neither traffic simulator currently includes finite input/output buffers, switch crossbar arbitration, virtual channels, credit-based flow control, adaptive routing, congestion feedback, retries, packet loss, link errors, clock-domain crossings, PHY overhead, power, area, or thermal effects. The separate channel-dependency analyzer flags cycles in supplied route sets; it does not prove implementation-level deadlock freedom. The flit model assumes one flit per cycle on every directed link and has no backpressure. Neither model is hardware evidence.
+Neither traffic simulator currently includes finite input/output buffers, switch crossbar arbitration, virtual channels, credit-based flow control, adaptive routing, congestion feedback, retries, packet loss, link errors, clock-domain crossings, PHY overhead, power, area, or thermal effects. The separate channel-dependency analyzer flags cycles in supplied route sets; the CLI's all-pairs mode covers one deterministic shortest path per ordered pair, but does not prove implementation-level deadlock freedom. The flit model assumes one flit per cycle on every directed link and has no backpressure. Neither model is hardware evidence.
 
 ## Research sequence
 
