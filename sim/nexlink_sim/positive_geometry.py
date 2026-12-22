@@ -114,17 +114,25 @@ class ExactPolytope:
         )
 
     def vertices(self) -> tuple[dict[str, object], ...]:
-        equality_rows = [row for row, _ in self.equalities]
-        equality_rank = _rank(equality_rows)
+        # Reduce redundant equalities while detecting inconsistent systems.
+        equality_rows: list[Vector] = []
+        equality_rhs: list[Fraction] = []
+        for row, value in self.equalities:
+            if _rank(equality_rows + [row]) > len(equality_rows):
+                equality_rows.append(row)
+                equality_rhs.append(value)
+            else:
+                augmented = [r + (v,) for r, v in zip(equality_rows, equality_rhs)]
+                if _rank(augmented + [row + (value,)]) > len(equality_rows):
+                    return ()
+        equality_rank = len(equality_rows)
         active_count = self.dimension - equality_rank
         if active_count < 0 or active_count > len(self.inequalities):
             return ()
         found: dict[Vector, tuple[str, ...]] = {}
         for active in combinations(self.inequalities, active_count):
             rows = equality_rows + [item[1] for item in active]
-            rhs = [value for _, value in self.equalities] + [
-                item[2] for item in active
-            ]
+            rhs = equality_rhs + [item[2] for item in active]
             if len(rows) != self.dimension or _rank(rows) != self.dimension:
                 continue
             point = _solve_square(rows, rhs)
