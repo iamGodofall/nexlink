@@ -12,6 +12,10 @@ Ring, 2-D mesh, 2-D torus, and fully connected graph constructors; deterministic
 
 Accounts for packet serialization, independent full-duplex directed links, deterministic demand-order contention, and per-hop router delay. A packet must finish serialization on one link before proceeding to the next.
 
+### Channel-dependency analysis
+
+The routing-analysis module converts route sequences into a directed channel-dependency graph and uses strongly connected components to flag cyclic dependencies. A cycle is a **potential** deadlock condition for common wormhole-style resource allocation, not proof that a specific implementation deadlocks. The analysis applies only to the supplied route set and does not yet model virtual-channel allocation or buffer/credit state.
+
 ### Flit-pipelined model
 
 The second simulator schedules individual flits through directed links. Each directed link serves one flit per cycle; propagation latency is modeled separately from serialization, so a packet's flits can pipeline across successive hops. Contention is deterministic, using event-ready time and insertion order.
@@ -28,8 +32,8 @@ PYTHONPATH=sim python -m unittest discover -s tests -v
 # Packet store-and-forward
 PYTHONPATH=sim python -m nexlink_sim.cli --model store-forward --topology ring --nodes 4 --traffic all-to-all --flits 4
 
-# Flit pipeline: one flit/cycle/directed link
-PYTHONPATH=sim python -m nexlink_sim.cli --model flit-pipeline --topology mesh --nodes 3 --traffic permutation --flits 8 --link-latency 2 --router-latency 1
+ # Flit pipeline: one flit/cycle/directed link
+PYTHONPATH=sim python -m nexlink_sim.cli --model flit-pipeline --topology mesh --nodes 3 --traffic permutation --flits 8 --link-latency 2 --router-latency 1 --analyze-dependencies
 ```
 
 The CLI emits JSON result bundles. Retain the exact command, source revision, model name, and configuration with every experiment.
@@ -42,7 +46,7 @@ Neither model currently includes finite input/output buffers, switch crossbar ar
 
 1. Validate graph construction, routing, and deterministic scheduling.
 2. Add finite queues, explicit input/output buffering, and arbitration.
-3. Add virtual channels, credit flow control, and deadlock analysis.
+3. Use channel-dependency analysis to guide virtual-channel allocation; then add credit flow control and deadlock analysis.
 4. Add adaptive routing, congestion feedback, and workload traces.
 5. Validate model behavior against analytical bounds and published systems.
 6. Calibrate against FPGA measurements when a demonstrator exists.
