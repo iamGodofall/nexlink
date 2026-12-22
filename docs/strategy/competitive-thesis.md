@@ -1,4 +1,4 @@
-# Why NEXLINK Should Exist: Competitive Thesis and Falsification Plan
+# NEXLINK Frontier Thesis: Beyond the State of the Art
 
 **Status:** Strategic research proposal — not a product-performance claim  
 **Owner:** SILICONA  
@@ -6,13 +6,11 @@
 
 ## Executive position
 
-NEXLINK should not compete by declaring itself a faster, cheaper, or more open NVLink. Those claims are unproven, and the market already contains serious open scale-up and Ethernet-based efforts.
+NEXLINK is not a reaction to one company, one product, or one incumbent architecture. Its ambition is to move beyond the current state of the art in compute interconnect: to discover, design and deliver a fabric whose capabilities are not constrained by today's assumptions.
 
-The strongest initial thesis is:
+> **We study the best systems in the world, learn from their strengths, expose their limitations, challenge their assumptions, and build what comes next.**
 
-> **NEXLINK makes heterogeneous accelerator fabrics easier to evaluate, operate, optimize, and evolve across vendors and physical interconnects — and only develops a new wire protocol or silicon where evidence demonstrates a material gap.**
-
-This is a staged strategy, not a retreat from hardware ambition. It gives NEXLINK a route to deliver value before it owns a PHY, switch ASIC, or accelerator ecosystem.
+The mission spans the complete system: computation-aware communication, endpoint architecture, switching, routing, collective operations, link technology, packaging, software, reliability, energy and economics. A new architecture may combine known techniques in a new way or establish an entirely different design point. Neither novelty nor ambition substitutes for proof.
 
 ## 1. The customer decision
 
@@ -30,33 +28,33 @@ The actual decision variables include:
 
 NEXLINK must win on a measured combination of these factors. "Open" alone is insufficient.
 
-## 2. Competitive reality
+## 2. The state of the art: learn from everything, be bounded by nothing
 
 ### NVIDIA NVLink / NVSwitch
 
 NVIDIA's advantage is not only the link. It is co-design across accelerators, switches, systems, software, collectives, libraries, and deployment experience. Its published Rubin-era materials describe up to 3.6 TB/s per GPU and 72-GPU all-to-all rack-scale systems. These are vendor specifications and product claims, not directly comparable NEXLINK measurements.
 
-**Implication:** Do not begin by promising to replace the full NVIDIA platform. Find workloads, system boundaries, or buyers for whom flexibility, heterogeneous integration, independent control, or a different cost/performance point matters more.
+**Research response:** Understand the entire integrated system, including what makes it excellent. Treat its published results as a demanding baseline, then investigate architectural opportunities beyond its current design choices. It is a reference—not our mission definition.
 
 ### UALink
 
 UALink is a serious open scale-up effort. Its public specification catalogue now includes 200G 1.0, Common 2.0 with in-network compute, separate data-link/physical-layer revisions, chiplet integration, and manageability.
 
-**Implication:** "Open accelerator scale-up" is not a differentiated NEXLINK position by itself. Study the standards carefully, identify real gaps, and avoid duplicating a standard without a compelling reason. Any implementation or interoperability work must respect the applicable specification access, licensing, patent, and compliance terms.
+**Research response:** Study its protocols, topology, management, chiplet and collective directions. Learn from the ecosystem and identify opportunities that extend beyond the current specification landscape. Respect specification access, licensing, patent and compliance terms.
 
 ### Ultra Ethernet
 
 Ultra Ethernet has moved beyond a generic Ethernet alternative. Version 1.1 describes scale-up optimizations, in-network collectives, congestion signaling, and programmable congestion management.
 
-**Implication:** Congestion telemetry, collectives, and scale-up support are not unique differentiators by themselves. NEXLINK must test whether it can provide a better cross-fabric system-level outcome, not simply repackage features already present in evolving standards.
+**Research response:** Study its congestion, transport, scale-up and in-network compute approaches. Look for new combinations of scheduling, routing, communication/computation overlap, topology and physical-layer design that can advance the state of the art.
 
 ### CXL, PCIe, UCIe, InfiniBand, and proprietary fabrics
 
 These technologies address different layers and use cases. They are not interchangeable. NEXLINK must explicitly state which layer it operates at and what semantics it provides. It should not blur package-level die-to-die, host I/O, memory expansion/coherency, accelerator scale-up, and cluster scale-out into one undifferentiated "interconnect."
 
-## 3. Where NEXLINK could earn a reason to exist
+## 3. Frontier research domains
 
-These are hypotheses to test, not established advantages.
+These are research directions, not established advantages. We should explore them deeply and add new directions whenever evidence or first-principles reasoning reveals a better opportunity.
 
 ### A. Cross-fabric workload intelligence
 
@@ -115,7 +113,7 @@ Potential research areas include heterogeneous memory semantics, low-overhead co
 
 **Falsification:** If the new protocol adds endpoint complexity, power, cost, ecosystem fragmentation, or compliance burden without measurable application benefit, do not build it.
 
-## 4. Proposed first product
+## 4. A first instrument for the larger mission
 
 ### NEXLINK Fabric Intelligence (working name)
 
@@ -147,9 +145,9 @@ Do not select arbitrary headline percentages before baselines exist. Establish b
 
 Every comparison must disclose topology, endpoint count, link rate and encoding, oversubscription, message sizes, software versions, routing, buffering, warm-up, repetitions, power measurement boundary, and whether a result is simulated, synthesized, vendor-reported, or physically measured.
 
-## 6. Strategic choices we should reject
+## 6. Engineering principles we will never compromise
 
-- Do not market "NVLink killer" before a working physical prototype and fair benchmark.
+- Do not define NEXLINK as a copy, reaction, or single-competitor replacement project.
 - Do not claim open standards are automatically free of patent, licensing, or compliance obligations.
 - Do not invent bandwidth, latency, power, cost, or interoperability numbers.
 - Do not build a custom PHY before defining reach, channel, package, lane, power, and manufacturing requirements.
@@ -190,21 +188,21 @@ Select one workload and one buyer problem. Compare at least two credible baselin
 ### Stage 4 — Decide whether hardware is justified
 Only proceed to RTL/FPGA or custom silicon if the results expose a specific missing capability that cannot be delivered adequately through existing standards and software.
 
-## 9. Kill, pivot, and scale criteria
+## 9. Falsification, adaptation and ambition
 
 **Kill or redesign a feature** if it cannot beat a simpler baseline, cannot be integrated, or introduces more operational complexity than it removes.
 
-**Pivot to tooling/services** if customers value architecture exploration, benchmarking, diagnosis, and integration more than a new protocol.
+**Adapt the route, not the ambition.** If an approach fails, preserve what was learned, identify the violated assumption and pursue a stronger architecture. Software, services, protocol IP and silicon are possible delivery paths—not limits on the mission.
 
 **Scale the fabric/IP effort** if multiple independent users validate the same missing capability and NEXLINK demonstrates a repeatable advantage with a credible implementation path.
 
 **Invest in silicon** only after a bounded design has passed formal/RTL verification, synthesis and physical feasibility analysis, and a partner/customer validation gate.
 
-## 10. The customer-facing answer
+## 10. The NEXLINK promise
 
 The honest answer today is:
 
-"NEXLINK is developing an open, evidence-driven platform for understanding and optimizing heterogeneous compute fabrics. We are not claiming to outperform existing interconnects yet. Our objective is to make accelerator infrastructure more measurable, portable, and adaptable — and to build new interconnect technology only where independent evidence shows it is needed."
+"NEXLINK is a SILICONA research and engineering programme building beyond the current state of the art in compute interconnect. We are exploring the full stack—from computation-aware architecture and switching to physical links, software and silicon—with a commitment to measurable, reproducible engineering. Our ambition is to create what comes next, not merely reproduce what exists."
 
 The future answer must be earned with measured results.
 
