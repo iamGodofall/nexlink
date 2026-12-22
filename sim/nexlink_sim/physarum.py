@@ -23,6 +23,7 @@ def solve_physarum_conductance(
     pressure_tolerance: float = 1e-10,
     evaporation: float = 0.05,
     reinforcement: float = 0.5,
+    flow_exponent: float = 0.5,
     minimum_conductance: float = 1e-6,
     maximum_conductance: float = 1e6,
 ) -> dict[str, object]:
@@ -33,7 +34,11 @@ def solve_physarum_conductance(
     (Kirchhoff current conservation). Edge flow is D_e * |p_u - p_v|.
 
     The conductance update is:
-        D_e(next) = clamp((1 - evaporation) * D_e + reinforcement * |Q_e|)
+        D_e(next) = clamp((1 - evaporation) * D_e
+                          + reinforcement * |Q_e| ** flow_exponent)
+
+    A sublinear exponent (0 < flow_exponent < 1) prevents the linear
+    reinforcement feedback from growing without bound on ordinary networks.
 
     This fixed-topology single-commodity model is inspired by Physarum
     transport-network dynamics. It does not model biological oscillations,
@@ -48,7 +53,7 @@ def solve_physarum_conductance(
     if iterations < 1 or pressure_iterations < 1:
         raise ValueError("iteration counts must be positive")
     values = (
-        pressure_tolerance, evaporation, reinforcement,
+        pressure_tolerance, evaporation, reinforcement, flow_exponent,
         minimum_conductance, maximum_conductance,
     )
     if not all(isfinite(value) for value in values):
@@ -59,6 +64,8 @@ def solve_physarum_conductance(
         raise ValueError("evaporation must be in (0, 1]")
     if reinforcement <= 0:
         raise ValueError("reinforcement must be positive")
+    if not 0 < flow_exponent < 1:
+        raise ValueError("flow_exponent must be strictly between zero and one")
     if minimum_conductance <= 0 or maximum_conductance < minimum_conductance:
         raise ValueError("invalid conductance bounds")
 
@@ -99,7 +106,7 @@ def solve_physarum_conductance(
             )
             updated = (
                 (1.0 - evaporation) * conductance[(left, right)]
-                + reinforcement * flow
+                + reinforcement * (flow ** flow_exponent)
             )
             next_conductance[(left, right)] = min(
                 maximum_conductance,
@@ -144,6 +151,7 @@ def solve_physarum_conductance(
         "source": source,
         "sink": sink,
         "iterations": iterations,
+        "flow_exponent": flow_exponent,
         "pressure_iterations": pressure_iterations,
         "pressure_residual": pressure_residual,
         "pressures": dict(sorted(pressure.items())),
@@ -167,6 +175,7 @@ def solve_physarum_conductance(
             "Single source/sink commodity; not a multi-commodity fabric model.",
             "Fixed topology; does not add or remove physical links.",
             "Quasi-static pressure solve; no packet timing, queues, or virtual channels.",
+            "Sublinear flow reinforcement is a stabilizing model choice, not a proof of biological fidelity or global convergence.",
             "Finite-iteration result is not an optimality or convergence proof.",
         ],
     }
