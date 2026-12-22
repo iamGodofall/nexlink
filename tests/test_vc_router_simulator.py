@@ -357,9 +357,6 @@ class IntegratedVCRouterTests(unittest.TestCase):
             simulate_vc_router(ring(3), (), max_cycles=0)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_bank_read_ports_expose_shared_bank_contention(self):
         graph = Topology("bank-read-contention")
         graph.add_edge("a", "b")
@@ -411,3 +408,7 @@ if __name__ == "__main__":
                 2, 2, buffer_allocation_mode="banked",
                 buffer_bank_count=2, buffer_bank_read_ports=0,
             )
+
+
+if __name__ == "__main__":
+    unittest.main()
