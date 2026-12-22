@@ -54,6 +54,10 @@ The `routing.py` module introduces a first adaptive-routing experiment. At each 
 
 This is deliberately **not yet integrated** into the wormhole simulator. It is a local decision primitive, not a global routing protocol and not a deadlock-freedom or starvation proof. Minimal progress prevents route loops for a fixed destination, but does not by itself eliminate cyclic channel dependencies across packets with different destinations. Before integration, NEXLINK must establish and test a deadlock-avoidance discipline (including VC-class transitions/escape behavior), packet HEAD-to-TAIL output pinning, telemetry freshness, and starvation bounds. Never infer global safety from this policy's unit tests.
 
+### Ant-inspired stigmergic routing policy primitive
+
+The `bio_routing.py` module implements an ant-inspired route-learning experiment. It maintains bounded, destination-specific path signals; reinforces hops observed on successful paths using latency/congestion feedback; evaporates old signals; and selects among minimal next hops with a seeded softmax that also accounts for live buffer and VC pressure. The candidate set remains minimal and missing telemetry is treated pessimistically. This is a standalone policy primitive, not yet integrated into the wormhole simulator. It does not prove deadlock freedom, starvation freedom, or convergence. See [Biological Design Principles](../docs/research/biological-design-principles.md) for the broader Physarum, vascular, mycelial, and neural research programme and experiment plan.
+
 ### Integrated virtual-channel wormhole router
 
 The `vc_router_simulator.py` model integrates finite per-VC input buffers, packet head/body/tail progression, downstream VC allocation, packet-scoped VC ownership, per-output round-robin arbitration, one-flit/cycle directed-link service, propagation delay, router readiness delay, and per-VC credit backpressure. Each packet receives its own unbounded endpoint injection queue, preventing artificial head-of-line blocking between independent egresses at the same source.
