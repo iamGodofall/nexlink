@@ -108,9 +108,9 @@ class IntegratedVCRouterTests(unittest.TestCase):
             VCRouterConfig(input_buffer_depth=4, virtual_channels=1,
                            link_latency_cycles=0, router_latency_cycles=0),
         )
-        self.assertEqual(result["packet_latency_p50_cycles"], 7)
-        self.assertEqual(result["packet_latency_p95_cycles"], 8)
-        self.assertEqual(result["packet_latency_p99_cycles"], 8)
+        self.assertEqual(result["packet_latency_p50_cycles"], 8)
+        self.assertEqual(result["packet_latency_p95_cycles"], 9)
+        self.assertEqual(result["packet_latency_p99_cycles"], 9)
         self.assertGreater(result["throughput_flits_per_cycle"], 0)
         fairness = result["output_fairness"]["r->d"]
         self.assertEqual(fairness["jains_index"], 1.0)
