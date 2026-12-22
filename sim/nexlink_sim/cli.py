@@ -7,7 +7,7 @@ from .simulator import SimulationConfig, simulate
 from .flit_simulator import FlitSimulationConfig, simulate_flit_pipeline
 from .topology import fully_connected, mesh, ring
 from .traffic import all_to_all, permutation
-from .deadlock import analyze_channel_dependencies
+from .deadlock import analyze_shortest_path_routing
 
 
 def main() -> None:
@@ -51,8 +51,7 @@ def main() -> None:
             FlitSimulationConfig(args.link_latency, args.router_latency),
         )
     if args.analyze_dependencies:
-        routes = tuple(graph.shortest_path(d.source, d.destination) for d in workload)
-        result["channel_dependency_analysis"] = analyze_channel_dependencies(graph, routes)
+        result["channel_dependency_analysis"] = analyze_shortest_path_routing(graph)
     result["experiment"] = {
         "topology": args.topology,
         "nodes": len(graph.nodes),
