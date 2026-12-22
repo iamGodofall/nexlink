@@ -53,7 +53,7 @@ These boundaries are research proposals, not a frozen specification. See [the ar
 
 - `docs/architecture/` — system architecture and design boundaries
 - `docs/protocol/` — protocol requirements and terminology
-- `docs/research/` — hypotheses, prior art, evidence policy, and biological design principles
+- `docs/research/` — hypotheses, prior art, evidence policy, biological design principles, and positive geometry
 - `docs/benchmarks/` — workload definitions and measurement methodology
 - `docs/roadmap/` — staged engineering plan
 - `docs/strategy/` — customer value, competitive positioning, and falsification criteria
