@@ -1,0 +1,150 @@
+"""Reference virtual-channel and switch-allocation primitives.
+
+This module models resource ownership and arbitration independently of the
+cycle simulator. It is an executable allocator contract, not a complete
+wormhole router: packet lifetime, crossbar traversal, credits, and timing are
+integrated by a later router model.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Hashable, Iterable
+
+
+@dataclass(frozen=True, order=True)
+class VCRequest:
+    """A head flit requesting a downstream VC from one input VC."""
+
+    input_port: str
+    input_vc: int
+    packet_id: int
+
+    def __post_init__(self) -> None:
+        if not self.input_port:
+            raise ValueError("input_port cannot be empty")
+        if self.input_vc < 0 or self.packet_id < 0:
+            raise ValueError("input_vc and packet_id must be non-negative")
+
+
+@dataclass(frozen=True)
+class VCGrant:
+    output_port: str
+    output_vc: int
+    owner: VCRequest
+
+
+class VirtualChannelAllocator:
+    """Exclusive downstream-VC ownership plus fair per-output arbitration.
+
+    Each output port owns a fixed number of downstream virtual channels.
+    A granted VC remains reserved for its exact VCRequest until explicitly
+    released. Switch arbitration uses round-robin order over the currently
+    requesting input VCs, independently for each output port.
+    """
+
+    def __init__(self, output_ports: Iterable[str], vcs_per_output: int) -> None:
+        ports = tuple(sorted(set(output_ports)))
+        if not ports or any(not port for port in ports):
+            raise ValueError("at least one non-empty output port is required")
+        if vcs_per_output < 1:
+            raise ValueError("vcs_per_output must be at least 1")
+        self._owners: dict[str, list[VCRequest | None]] = {
+            port: [None] * vcs_per_output for port in ports
+        }
+        self._vc_cursor: dict[str, int] = {port: 0 for port in ports}
+        self._switch_cursor: dict[str, VCRequest | None] = {
+            port: None for port in ports
+        }
+
+    @property
+    def output_ports(self) -> tuple[str, ...]:
+        return tuple(self._owners)
+
+    @property
+    def vcs_per_output(self) -> int:
+        return len(next(iter(self._owners.values())))
+
+    def _check_port(self, output_port: str) -> None:
+        if output_port not in self._owners:
+            raise KeyError(f"unknown output port: {output_port!r}")
+
+    def allocate(self, output_port: str, owner: VCRequest) -> VCGrant | None:
+        """Reserve a free downstream VC, or return None when none is free.
+
+        Repeating the same request is idempotent and returns its existing
+        grant. A request cannot own two VCs on the same output simultaneously.
+        """
+        self._check_port(output_port)
+        slots = self._owners[output_port]
+        for vc, current in enumerate(slots):
+            if current == owner:
+                return VCGrant(output_port, vc, owner)
+        if owner in slots:
+            raise RuntimeError("request already owns a VC on this output")
+        start = self._vc_cursor[output_port]
+        for offset in range(len(slots)):
+            vc = (start + offset) % len(slots)
+            if slots[vc] is None:
+                slots[vc] = owner
+                self._vc_cursor[output_port] = (vc + 1) % len(slots)
+                return VCGrant(output_port, vc, owner)
+        return None
+
+    def release(self, grant: VCGrant) -> None:
+        """Release a VC only when output, VC index, and owner all match."""
+        self._check_port(grant.output_port)
+        slots = self._owners[grant.output_port]
+        if not 0 <= grant.output_vc < len(slots):
+            raise ValueError("output_vc is outside the configured range")
+        if slots[grant.output_vc] != grant.owner:
+            raise RuntimeError("VC release rejected: requester does not own this VC")
+        slots[grant.output_vc] = None
+
+    def owner(self, output_port: str, output_vc: int) -> VCRequest | None:
+        self._check_port(output_port)
+        slots = self._owners[output_port]
+        if not 0 <= output_vc < len(slots):
+            raise ValueError("output_vc is outside the configured range")
+        return slots[output_vc]
+
+    def arbitrate(
+        self, output_port: str, requests: Iterable[VCRequest]
+    ) -> VCRequest | None:
+        """Grant one switch traversal using per-output round-robin fairness.
+
+        Duplicate requests are collapsed. The cursor is the last winner;
+        the next search starts immediately after that requester in sorted
+        stable requester order. Empty request sets produce no grant.
+        """
+        self._check_port(output_port)
+        candidates = sorted(set(requests))
+        if not candidates:
+            return None
+        last = self._switch_cursor[output_port]
+        if last is None or last not in candidates:
+            winner = candidates[0]
+        else:
+            winner = candidates[(candidates.index(last) + 1) % len(candidates)]
+        self._switch_cursor[output_port] = winner
+        return winner
+
+    def snapshot(self) -> dict[str, object]:
+        """Return a stable, read-only diagnostic representation."""
+        return {
+            port: [
+                None if owner is None else {
+                    "input_port": owner.input_port,
+                    "input_vc": owner.input_vc,
+                    "packet_id": owner.packet_id,
+                }
+                for owner in slots
+            ]
+            for port, slots in sorted(self._owners.items())
+        }
+
+    def assert_invariants(self) -> None:
+        """Raise if an owner appears more than once on one output."""
+        for port, slots in self._owners.items():
+            allocated = [owner for owner in slots if owner is not None]
+            if len(allocated) != len(set(allocated)):
+                raise RuntimeError(f"duplicate VC ownership on output {port!r}")
