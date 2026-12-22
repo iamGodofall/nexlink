@@ -10,6 +10,21 @@ from nexlink_sim.cli import main
 
 
 class CLITests(unittest.TestCase):
+    def test_adaptive_dependency_analysis_is_available_from_cli(self):
+        output = io.StringIO()
+        argv = [
+            "nexlink", "--model", "vc-router", "--topology", "ring",
+            "--nodes", "4", "--traffic", "permutation", "--flits", "1",
+            "--analyze-adaptive-dependencies",
+        ]
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(output):
+            main()
+        result = json.loads(output.getvalue())
+        analysis = result["minimal_adaptive_channel_dependency_analysis"]
+        self.assertFalse(analysis["channel_dependency_acyclic"])
+        self.assertTrue(analysis["potential_deadlock_cycles"])
+        self.assertEqual(analysis["destination_scope"], ["n0", "n1", "n2", "n3"])
+
     def test_vc_router_model_dispatches_to_integrated_router(self):
         output = io.StringIO()
         argv = [
