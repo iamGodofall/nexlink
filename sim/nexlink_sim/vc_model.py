@@ -59,7 +59,14 @@ class SingleVCModel:
         return True
 
     def explore(self) -> ReachabilityReport[SingleVCState]:
-        return self.system.explore(self.invariant)
+        def terminal(state: SingleVCState) -> bool:
+            return (
+                not state.buffer
+                and state.owner is None
+                and all(index == self.flits_per_packet for index in state.next_flit)
+            )
+
+        return self.system.explore(self.invariant, is_terminal=terminal)
 
 
 def build_single_vc_model(
