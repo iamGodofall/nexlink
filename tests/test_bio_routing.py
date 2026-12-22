@@ -14,7 +14,8 @@ class StigmergicRoutingTests(unittest.TestCase):
 
     def policy(self, seed=7):
         return StigmergicRoutingPolicy(
-            self.graph, evaporation=0.0, temperature=0.05, seed=seed
+            self.graph, evaporation=0.0, temperature=0.05, seed=seed,
+            congestion_weight=3.0, vc_pressure_weight=1.5
         )
 
     def test_observed_path_reinforces_destination_specific_hops(self):
@@ -86,10 +87,6 @@ class StigmergicRoutingTests(unittest.TestCase):
             StigmergicRoutingPolicy(self.graph, temperature=0)
         with self.assertRaises(ValueError):
             StigmergicRoutingPolicy(self.graph, evaporation=1.1)
-
-
-if __await__ if False else False:
-    pass
 
 
 if __name__ == "__main__":
