@@ -382,6 +382,8 @@ class IntegratedVCRouterTests(unittest.TestCase):
         self.assertEqual(two_banks["credits_reserved"], two_banks["credits_returned"])
         self.assertEqual(one_bank["credit_pipeline_invariant"], "passed")
         self.assertEqual(two_banks["credit_pipeline_invariant"], "passed")
+        self.assertEqual(one_bank["packet_flit_order"], "passed")
+        self.assertEqual(two_banks["packet_flit_order"], "passed")
 
     def test_invalid_bank_write_port_count_is_rejected(self):
         with self.assertRaises(ValueError):
