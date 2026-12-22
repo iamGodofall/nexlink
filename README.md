@@ -11,7 +11,7 @@ The objective is not to reproduce a single vendor's implementation. It is to res
 ## Status
 
 - **Phase:** Architecture research and specification
-- **Implementation:** Repository foundation
+- **Implementation:** Topology/load model and deterministic packet-level store-and-forward simulator (early research model)
 - **Hardware:** No NEXLINK silicon or validated physical link exists yet
 - **Benchmarks:** No NEXLINK performance claims have been established
 
@@ -46,6 +46,8 @@ These boundaries are research proposals, not a frozen specification. See [the ar
 - `docs/research/` — hypotheses, prior art, and evidence policy
 - `docs/benchmarks/` — workload definitions and measurement methodology
 - `docs/roadmap/` — staged engineering plan
+- `sim/` — topology, traffic, packet simulation, and experiment CLI
+- `tests/` — deterministic model tests
 - `CONTRIBUTING.md` — contribution process
 
 ## Design principles
