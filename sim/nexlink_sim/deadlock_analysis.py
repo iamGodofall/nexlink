@@ -105,7 +105,8 @@ def analyze_minimal_routing_dependencies(
     destinations: Iterable[str] | None = None,
 ) -> dict[str, object]:
     """Report possible channel-dependency cycles in minimal adaptive routing."""
-    dependencies = minimal_channel_dependencies(topology, destinations)
+    targets = tuple(sorted(set(destinations if destinations is not None else topology.nodes)))
+    dependencies = minimal_channel_dependencies(topology, targets)
     nodes = {channel for dependency in dependencies for channel in dependency}
     adjacency: dict[Channel, set[Channel]] = {}
     for source, target in dependencies:
@@ -119,7 +120,7 @@ def analyze_minimal_routing_dependencies(
     )
     return {
         "topology": topology.name,
-        "destination_scope": sorted(set(destinations if destinations is not None else topology.nodes)),
+        "destination_scope": list(targets),
         "channel_count": len(nodes),
         "dependency_count": len(dependencies),
         "strongly_connected_components": [
