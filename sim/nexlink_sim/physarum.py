@@ -107,6 +107,30 @@ def solve_physarum_conductance(
             )
         conductance = next_conductance
 
+    # Re-solve pressure against the final adapted conductances so the
+    # returned flow and pressure fields describe the same network state.
+    for _ in range(pressure_iterations):
+        pressure_residual = 0.0
+        for node in topology.nodes:
+            if node in (source, sink):
+                continue
+            weighted_pressure = 0.0
+            total_conductance = 0.0
+            for neighbor in sorted(topology.adjacency[node]):
+                edge = (min(node, neighbor), max(node, neighbor))
+                value = conductance[edge]
+                weighted_pressure += value * pressure[neighbor]
+                total_conductance += value
+            if total_conductance == 0:
+                continue
+            updated = weighted_pressure / total_conductance
+            pressure_residual = max(
+                pressure_residual, abs(updated - pressure[node])
+            )
+            pressure[node] = updated
+        if pressure_residual <= pressure_tolerance:
+            break
+
     flows = {
         edge: conductance[edge] * abs(pressure[edge[0]] - pressure[edge[1]])
         for edge in edges
