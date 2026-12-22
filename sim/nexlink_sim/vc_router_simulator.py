@@ -336,7 +336,7 @@ def simulate_vc_router(
                     elif config.buffer_allocation_mode == "shared":
                         read_bank = 0
                     else:
-                        read_bank = (incoming_edge_index[(src, incoming_edge)] * config.virtual_channels + input_key[2]) % config.buffer_bank_count
+                        read_bank = (incoming_edge_index[(src, incoming_edge)] + input_key[2]) % config.buffer_bank_count
                     read_key = (src, read_bank)
                     if bank_reads_this_cycle[read_key] >= config.buffer_bank_read_ports:
                         bank_read_stalls += 1
@@ -398,7 +398,7 @@ def simulate_vc_router(
                 elif config.buffer_allocation_mode == "shared":
                     read_bank = 0
                 else:
-                    read_bank = (incoming_edge_index[(input_key[0], incoming_edge)] * config.virtual_channels + input_key[2]) % config.buffer_bank_count
+                    read_bank = (incoming_edge_index[(input_key[0], incoming_edge)] + input_key[2]) % config.buffer_bank_count
                 bank_reads_this_cycle[(input_key[0], read_bank)] += 1
                 bank_reads += 1
 
@@ -534,7 +534,7 @@ def simulate_vc_router(
         "bank_read_stalls": bank_read_stalls,
         "bank_reads": bank_reads,
         "buffer_bank_read_ports": config.buffer_bank_read_ports,
-        "bank_read_mapping": "router_wide_incoming_edge_and_vc_interleaving",
+        "bank_read_mapping": "router_wide_incoming_edge_plus_vc_modulo",
         "credits_reserved": credits_reserved,
         "credits_returned": credits_returned,
         "outstanding_credits": outstanding,
