@@ -105,3 +105,14 @@ Only after reliable traces exist, test local predictors for short-horizon traffi
 - **Established biology:** the cited literature describes adaptive transport, flow-dependent network changes, distributed stigmergic coordination, and vascular resource-allocation principles.
 - **Implemented engineering hypothesis:** the current bounded pheromone policy translates a subset of ant-inspired mechanisms into a deterministic, testable software primitive.
 - **Not established:** that the primitive improves NEXLINK throughput, latency, energy, resilience, or fairness; that it converges for arbitrary workloads; or that it is safe to integrate into the wormhole router.
+
+
+## Current Physarum-inspired implementation
+
+`sim/nexlink_sim/physarum.py` implements a fixed-topology, single-source/single-sink conductance adaptation experiment. It iteratively solves a quasi-static pressure field with source pressure 1 and sink pressure 0, computes edge flow (Q_e = D_e |p_u-p_v|), and updates effective conductance:
+
+```
+D_e(next) = clamp((1 - evaporation) * D_e + reinforcement * |Q_e|)
+```
+
+The final pressure field is recomputed after the last conductance update so reported flows and conductances describe the same state. This is a Physarum-inspired numerical model, not a biological simulation or a complete network-fabric algorithm. It does not model simultaneous traffic commodities, packet queues, link provisioning, topology growth, or VC safety. The regression suite tests a direct route against a longer alternative, line-network stability, disconnected terminals, and invalid parameters. No performance benefit has yet been established.
