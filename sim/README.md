@@ -42,6 +42,12 @@ The `router_resources.py` module introduces an executable resource-allocation co
 
 The allocator enforces that one input-VC packet request cannot own multiple output VCs at once. The wormhole lease manager also prevents two active packets from claiming the same input VC. The allocator also includes a packet-lifetime lease state machine: a HEAD acquires a downstream VC, BODY flits retain that lease, TAIL releases it, and a SINGLE flit acquires/releases atomically. Invalid body/tail ordering and duplicate active heads are rejected. This remains a resource-state primitive; the integrated router below supplies timing and queue behaviour.
 
+### Minimal adaptive routing policy primitive
+
+The `routing.py` module introduces a first adaptive-routing experiment. At each router it enumerates only neighbors that reduce shortest-path distance by exactly one, then scores those minimal candidates using downstream buffer occupancy and free-VC availability. The lowest-pressure candidate wins; lexical tie-breaking makes identical telemetry snapshots deterministic. The policy cannot take a longer detour, and its decision record exposes every candidate's pressure components for analysis.
+
+This is deliberately **not yet integrated** into the wormhole simulator. It is a local decision primitive, not a global routing protocol and not a deadlock-freedom or starvation proof. Minimal progress prevents route loops for a fixed destination, but does not by itself eliminate cyclic channel dependencies across packets with different destinations. Before integration, NEXLINK must establish and test a deadlock-avoidance discipline (including VC-class transitions/escape behavior), packet HEAD-to-TAIL output pinning, telemetry freshness, and starvation bounds. Never infer global safety from this policy's unit tests.
+
 ### Integrated virtual-channel wormhole router
 
 The `vc_router_simulator.py` model integrates finite per-VC input buffers, packet head/body/tail progression, downstream VC allocation, packet-scoped VC ownership, per-output round-robin arbitration, one-flit/cycle directed-link service, propagation delay, router readiness delay, and per-VC credit backpressure. Each packet receives its own unbounded endpoint injection queue, preventing artificial head-of-line blocking between independent egresses at the same source.
@@ -82,7 +88,7 @@ The store-and-forward and unbounded flit-pipeline models do not include finite b
 1. Validate graph construction, routing, and deterministic scheduling.
 2. Extend bounded input-buffer modeling with explicit allocator/crossbar timing and finite endpoint injection queues.
 3. Add virtual channels, credit-return latency, and routing/VC deadlock analysis.
-4. Add adaptive routing, congestion feedback, and workload traces.
+4. Integrate the minimal adaptive policy only after a deadlock-avoidance discipline is specified and validated; then add congestion feedback and workload traces.
 5. Validate model behavior against analytical bounds and published systems.
 6. Calibrate against FPGA measurements when a demonstrator exists.
 
