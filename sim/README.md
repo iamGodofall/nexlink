@@ -144,3 +144,8 @@ The sublinear exponent addresses a defect found in the original linear update: c
 ### Exact stochastic action safety filter
 
 `nexlink_sim/safety_filter.py` projects a finite proposed action distribution onto an explicit allowed-action set using exact rational arithmetic. Forbidden actions receive zero probability; remaining legal mass is renormalized exactly. If all proposed mass is forbidden, an explicitly configured legal fallback receives probability one. This is a one-step action shield only—not a proof of temporal invariants, deadlock freedom, starvation freedom, or correctness of the admissible-action set. See [the safety-filter research note](../docs/research/exact-action-safety-filter.md).
+
+
+### Finite-state reachability checker
+
+`nexlink_sim/finite_state.py` exhaustively explores an explicitly enumerated finite transition graph from one or more initial states. It checks state invariants, returns shortest counterexample traces, and reports reachable nonterminal deadlocks. Its result is exhaustive only for the supplied graph; it does not establish that the graph faithfully models the packet simulator or hardware. See [finite-state safety verification](../docs/research/finite-state-safety-verification.md).
