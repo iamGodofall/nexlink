@@ -44,7 +44,8 @@ def simulate(
         route = topology.shortest_path(demand.source, demand.destination)
         arrival = 0
         hop_records = []
-        for left, right in zip(route, route[1:]):
+        hop_count = len(route) - 1
+        for hop_index, (left, right) in enumerate(zip(route, route[1:])):
             key = (left, right)
             start = max(arrival, link_free_at.get(key, 0))
             service = ceil(demand.flits / config.flits_per_cycle)
@@ -55,8 +56,10 @@ def simulate(
                 "start_cycle": start,
                 "finish_cycle": finish,
             })
-            arrival = finish + config.router_latency_cycles
-        latency = arrival - (config.router_latency_cycles if len(route) > 1 else 0)
+            arrival = finish
+            if hop_index < hop_count - 1:
+                arrival += config.router_latency_cycles
+        latency = arrival
         records.append({
             "packet_id": index,
             "source": demand.source,
