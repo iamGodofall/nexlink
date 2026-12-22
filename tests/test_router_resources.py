@@ -59,6 +59,22 @@ class VirtualChannelAllocatorTests(unittest.TestCase):
         self.assertEqual(self.allocator.arbitrate("west", (a, b)), a)
         self.assertEqual(self.allocator.arbitrate("east", (a, b)), b)
 
+
+    def test_one_input_vc_cannot_own_two_output_vcs(self):
+        request = VCRequest("north", 0, 50)
+        self.allocator.allocate("east", request)
+        with self.assertRaises(RuntimeError):
+            self.allocator.allocate("west", request)
+        self.allocator.assert_invariants()
+
+    def test_one_input_vc_cannot_start_two_wormhole_packets(self):
+        manager = WormholeVCLeaseManager(self.allocator)
+        first = VCRequest("north", 0, 60)
+        second = VCRequest("north", 0, 61)
+        manager.forward_flit("east", first, FlitKind.HEAD)
+        with self.assertRaises(RuntimeError):
+            manager.forward_flit("west", second, FlitKind.HEAD)
+
     def test_invalid_configuration_and_requests(self):
         with self.assertRaises(ValueError):
             VirtualChannelAllocator((), 2)
