@@ -11,7 +11,7 @@ NEXLINK is not defined by chasing or replacing a particular company or product. 
 ## Status
 
 - **Phase:** Architecture research and specification
-- **Implementation:** Topology/load model, packet store-and-forward simulator, unbounded flit-pipeline model, channel-dependency analysis, and finite-input-buffer credit-backpressure model (early research models)
+- **Implementation:** Topology/load model, packet store-and-forward simulator, unbounded flit-pipeline model, channel-dependency analysis, finite-buffer credit model, and integrated VC wormhole-router model (early research models)
 - **Hardware:** No NEXLINK silicon or validated physical link exists yet
 - **Benchmarks:** No NEXLINK performance claims have been established
 
@@ -57,7 +57,7 @@ These boundaries are research proposals, not a frozen specification. See [the ar
 - `docs/benchmarks/` — workload definitions and measurement methodology
 - `docs/roadmap/` — staged engineering plan
 - `docs/strategy/` — customer value, competitive positioning, and falsification criteria
-- `sim/` — topology, traffic, packet/flit/buffered simulation, channel-dependency analysis, and experiment CLI
+- `sim/` — topology, traffic, packet/flit/buffered/VC-router simulation, channel-dependency analysis, and experiment CLI
 - `tests/` — deterministic model tests
 - `CONTRIBUTING.md` — contribution process
 
