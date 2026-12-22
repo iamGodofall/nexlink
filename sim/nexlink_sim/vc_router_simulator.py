@@ -95,7 +95,10 @@ def simulate_vc_router(
                 kind = "tail"
             else:
                 kind = "body"
-            queues[(demand.source, "LOCAL", 0)].append(
+            # Give each packet an independent injection queue. A single shared
+            # LOCAL queue would impose artificial head-of-line blocking across
+            # unrelated output ports at the same endpoint.
+            queues[(demand.source, "LOCAL", packet_id)].append(
                 (packet_id, flit_index, kind, route, 0, next(serial), 0)
             )
 
@@ -285,7 +288,7 @@ def simulate_vc_router(
         output_fairness[f"{edge[0]}->{edge[1]}"] = {
             "jains_index": (total * total / (len(counts) * squares)) if squares else 1.0,
             "input_grants": {
-                f"{key[0]}:{key[1]}:vc{key[2]}": grants_by_input_output[(edge, key)]
+                f"{key[0]}:{key[1]}:vc{key[2]}": grants_by_input_output.get((edge, key), 0)
                 for key in contenders
             },
             "contending_input_queue_count": len(contenders),
@@ -318,7 +321,7 @@ def simulate_vc_router(
             if max((p["completion_cycle"] for p in packets), default=0) > 0 else 0.0
         ),
         "output_fairness": output_fairness,
-        "fairness_definition": "Jain index over input-queue grant counts for each directed output; excludes queues receiving zero grants",
+        "fairness_definition": "Jain index over all input queues observed requesting each directed output, including zero-grant contenders",
         "max_input_buffer_occupancy": max_occupancy,
         "input_buffer_depth_per_vc": config.input_buffer_depth,
         "virtual_channels_per_directed_link": config.virtual_channels,
