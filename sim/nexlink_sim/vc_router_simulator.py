@@ -371,8 +371,22 @@ def simulate_vc_router(
             occupancy[(edge, selected_vc)] += 1
             credits_reserved += 1
             max_occupancy = max(max_occupancy, occupancy[(edge, selected_vc)])
-            if not 0 <= occupancy[(edge, selected_vc)] <= config.input_buffer_depth:
-                raise RuntimeError("downstream VC buffer bound violated")
+            if config.buffer_allocation_mode == "fixed":
+                within_capacity = (
+                    0 <= occupancy[(edge, selected_vc)] <= config.input_buffer_depth
+                )
+            else:
+                pool_occupancy = sum(
+                    occupancy[(edge, pool_vc)]
+                    for pool_vc in range(config.virtual_channels)
+                )
+                pool_capacity = config.input_buffer_depth * config.virtual_channels
+                within_capacity = (
+                    0 <= occupancy[(edge, selected_vc)] <= pool_capacity
+                    and pool_occupancy <= pool_capacity
+                )
+            if not within_capacity:
+                raise RuntimeError("downstream buffer-pool capacity violated")
 
             rr_last[edge] = input_key
             grants_by_output[edge] += 1
