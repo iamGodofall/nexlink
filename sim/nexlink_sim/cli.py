@@ -1,0 +1,48 @@
+"""Command-line entry point for reproducible NEXLINK toy experiments."""
+from __future__ import annotations
+
+import argparse
+import json
+from .simulator import SimulationConfig, simulate
+from .topology import fully_connected, mesh, ring
+from .traffic import all_to_all, permutation
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run a deterministic NEXLINK network experiment.")
+    parser.add_argument("--topology", choices=("ring", "mesh", "torus", "fully-connected"), default="ring")
+    parser.add_argument("--nodes", type=int, default=4, help="node count (ring/fully-connected) or square side (mesh/torus)")
+    parser.add_argument("--traffic", choices=("all-to-all", "permutation"), default="all-to-all")
+    parser.add_argument("--flits", type=int, default=4, help="flits per packet")
+    parser.add_argument("--link-rate", type=int, default=1, help="flits per cycle per directed link")
+    parser.add_argument("--router-latency", type=int, default=1, help="cycles between completed hops")
+    args = parser.parse_args()
+
+    if args.nodes < 2:
+        parser.error("--nodes must be at least 2")
+    if args.flits < 1 or args.link_rate < 1 or args.router_latency < 0:
+        parser.error("--flits and --link-rate must be positive; --router-latency cannot be negative")
+
+    if args.topology == "ring":
+        graph = ring(args.nodes)
+    elif args.topology == "fully-connected":
+        graph = fully_connected(args.nodes)
+    else:
+        graph = mesh(args.nodes, args.nodes, wrap=args.topology == "torus")
+
+    if args.traffic == "all-to-all":
+        workload = all_to_all(graph.nodes, args.flits)
+    else:
+        workload = permutation(graph.nodes, flits=args.flits)
+
+    result = simulate(graph, workload, SimulationConfig(args.link_rate, args.router_latency))
+    result["experiment"] = {
+        "topology": args.topology,
+        "nodes": len(graph.nodes),
+        "traffic": args.traffic,
+    }
+    print(json.dumps(result, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
