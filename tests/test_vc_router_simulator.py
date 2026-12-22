@@ -97,6 +97,25 @@ class IntegratedVCRouterTests(unittest.TestCase):
         self.assertEqual(result["credits_reserved"], result["credits_returned"])
         self.assertEqual(result["vc_ownership"], "all_released")
 
+    def test_shared_output_reports_latency_percentiles_and_fairness(self):
+        graph = Topology("fair-merge")
+        graph.add_edge("a", "r")
+        graph.add_edge("b", "r")
+        graph.add_edge("r", "d")
+        result = simulate_vc_router(
+            graph,
+            (Demand("a", "d", 4), Demand("b", "d", 4)),
+            VCRouterConfig(input_buffer_depth=4, virtual_channels=1,
+                           link_latency_cycles=0, router_latency_cycles=0),
+        )
+        self.assertEqual(result["packet_latency_p50_cycles"], 7)
+        self.assertEqual(result["packet_latency_p95_cycles"], 8)
+        self.assertEqual(result["packet_latency_p99_cycles"], 8)
+        self.assertGreater(result["throughput_flits_per_cycle"], 0)
+        fairness = result["output_fairness"]["r->d"]
+        self.assertEqual(fairness["jains_index"], 1.0)
+        self.assertEqual(sorted(fairness["input_grants"].values()), [4, 4])
+
     def test_empty_workload(self):
         result = simulate_vc_router(ring(3), ())
         self.assertEqual(result["delivered_flits"], 0)
