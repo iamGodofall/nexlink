@@ -145,3 +145,36 @@ Every result must be labelled as one of:
 - **Rejected:** tested idea that failed, with reason and counterexample.
 
 NEXLINK's positive-geometry programme begins with exact small cases. No claims of an amplituhedron-based network, novel canonical network form, or performance advantage until the mathematics and experiments justify them.
+
+
+## 9. Executable exact-rational prototype (December 2026)
+
+The first implementation is in `sim/nexlink_sim/positive_geometry.py`.
+
+It accepts a small H-representation:
+
+```
+E x = e
+G x <= h
+```
+
+and enumerates candidate vertices by choosing enough active inequalities to complete the rank of the equality constraints. Candidate systems are solved with Python's `fractions.Fraction`; every candidate is checked against every original equality and inequality exactly. Redundant equalities are reduced, while inconsistent dependent equalities produce no vertices.
+
+Two fixtures are included:
+
+- **Diamond path split:** `path_a + path_b = 1`, with both shares nonnegative. The exact vertices are (1,0) and (0,1), the endpoints of a 1-simplex.
+- **Two-commodity shared bottleneck:** each commodity sends a share over a shared link and the remainder over a private path. The shared-link capacity gives `a_shared + b_shared <= 1`. The exact feasible region is the triangle with vertices (0,0), (1,0), and (0,1). The shared-capacity boundary is active at the latter two vertices.
+
+The implementation reports active input inequalities at each vertex. It does **not** yet compute the full facet lattice, canonical forms, residues, triangulations, or a general affine-hull basis. It is exponential in the number of inequalities because it enumerates active-set combinations, so it is intended only for tiny research examples. Boundedness is a caller precondition, not currently proven by the tool. It is not a general polyhedral solver.
+
+### Exact prototype validation target
+
+Tests in `tests/test_positive_geometry.py` cover the two hand-derived examples, capacity-boundary incidence, preservation of a fractional 1/3 coordinate, and malformed constraints. These tests must pass in CI before the prototype is described as validated.
+
+This is a derived computational geometry primitive, not yet a positive-geometry construction. In particular, the shared-bottleneck triangle has the standard simplex canonical form in its natural coordinates,
+
+```
+Omega = dx ^ dy / (x y (1 - x - y))
+```
+
+up to orientation, but the code does not calculate or certify that form. The next mathematical step is an independent residue check on each of its three edges, followed by a triangulation-independence test on a non-simplex polygon.
