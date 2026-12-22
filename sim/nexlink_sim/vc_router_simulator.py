@@ -273,10 +273,10 @@ def simulate_vc_router(
         bank_writes_this_cycle: dict[tuple[str, int], int] = defaultdict(int)
         blocked_forward_channels: set[tuple[tuple[str, str], int]] = set()
         while events and events[0][0] <= cycle:
-            _, _, edge, vc, flit = heappop(events)
+            _, event_serial, edge, vc, flit = heappop(events)
             channel_key = (edge, vc)
             if channel_key in blocked_forward_channels:
-                heappush(events, (cycle + 1, next(serial), edge, vc, flit))
+                heappush(events, (cycle + 1, event_serial, edge, vc, flit))
                 continue
             packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
             destination = edge[1]
@@ -304,7 +304,7 @@ def simulate_vc_router(
                 if bank_writes_this_cycle[write_key] >= config.buffer_bank_write_ports:
                     bank_write_stalls += 1
                     blocked_forward_channels.add(channel_key)
-                    heappush(events, (cycle + 1, next(serial), edge, vc, flit))
+                    heappush(events, (cycle + 1, event_serial, edge, vc, flit))
                     continue
                 bank_writes_this_cycle[write_key] += 1
                 bank_writes += 1
