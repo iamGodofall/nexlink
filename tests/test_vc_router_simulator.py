@@ -115,6 +115,33 @@ class IntegratedVCRouterTests(unittest.TestCase):
         self.assertEqual(result["credits_reserved"], result["credits_returned"])
         self.assertEqual(result["vc_ownership"], "all_released")
 
+    def test_tail_hold_regression_agrees_with_exhaustive_protocol_model(self):
+        from nexlink_sim.vc_model import build_single_vc_model
+
+        safe = build_single_vc_model(capacity=2, packet_count=2, flits_per_packet=2)
+        faulty = build_single_vc_model(
+            capacity=2,
+            packet_count=2,
+            flits_per_packet=2,
+            release_tail_on_arrival=True,
+        )
+        self.assertTrue(safe.explore().invariant_holds)
+        self.assertFalse(faulty.explore().invariant_holds)
+
+        # The concrete event-driven regression must also observe allocation
+        # backpressure while the prior packet's tail is still buffered.
+        graph = Topology("tail-hold-crosscheck")
+        graph.add_edge("a", "r")
+        graph.add_edge("b", "r")
+        graph.add_edge("r", "d")
+        result = simulate_vc_router(
+            graph,
+            (Demand("b", "d", 6), Demand("a", "d", 2), Demand("a", "d", 1)),
+            VCRouterConfig(8, 1, 2, 0),
+        )
+        self.assertGreater(result["vc_allocation_stalls"], 0)
+        self.assertEqual(result["vc_ownership"], "all_released")
+
     def test_shared_output_reports_latency_percentiles_and_fairness(self):
         graph = Topology("fair-merge")
         graph.add_edge("a", "r")
