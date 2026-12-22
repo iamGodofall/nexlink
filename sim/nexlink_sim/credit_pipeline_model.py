@@ -45,8 +45,6 @@ class CreditPipelineModel:
         )
         if any(len(vector) != self.vc_count for vector in vectors):
             return False
-        if len(state.packet_vcs) != len(state.next_flit) != self.packet_count:
-            return False
         if len(state.packet_vcs) != self.packet_count or len(state.next_flit) != self.packet_count:
             return False
         for vc in range(self.vc_count):
@@ -67,12 +65,13 @@ class CreditPipelineModel:
                     return False
                 if state.packet_vcs[owner] != vc:
                     return False
-            for sequence in (forward, receiver):
-                indices = [flit.index for flit in sequence]
-                if indices != sorted(indices):
-                    return False
-                if any(not 0 <= index < self.flits_per_packet for index in indices):
-                    return False
+            # Receiver contents precede flits still in the forward pipeline.
+            combined = receiver + forward
+            indices = [flit.index for flit in combined]
+            if indices != sorted(indices):
+                return False
+            if any(not 0 <= index < self.flits_per_packet for index in indices):
+                return False
         assigned = [vc for vc in state.packet_vcs if vc is not None]
         if len(assigned) != len(set(assigned)):
             return False
