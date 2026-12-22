@@ -149,3 +149,15 @@ The sublinear exponent addresses a defect found in the original linear update: c
 ### Finite-state reachability checker
 
 `nexlink_sim/finite_state.py` exhaustively explores an explicitly enumerated finite transition graph from one or more initial states. It checks state invariants, returns shortest counterexample traces, and reports reachable nonterminal deadlocks. Its result is exhaustive only for the supplied graph; it does not establish that the graph faithfully models the packet simulator or hardware. See [finite-state safety verification](../docs/research/finite-state-safety-verification.md).
+
+
+### Exhaustive single-VC wormhole protocol model
+
+`nexlink_sim/vc_model.py` generates the complete reachable state graph for a
+bounded single downstream VC, receiver buffer, and small packet set. It checks
+buffer bounds, derived credit bounds, packet exclusivity, and the rule that a
+packet retains VC ownership until its tail is consumed from the receiver
+buffer. Its negative-control mode injects early tail-arrival release and must
+produce an invariant counterexample. This is an exhaustive result for the
+explicit abstraction, not yet a refinement proof of the event-driven router.
+See [the single-VC wormhole model note](../docs/research/single-vc-wormhole-model.md).
