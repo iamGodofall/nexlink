@@ -75,6 +75,7 @@ def simulate_vc_router(
     credits_returned = 0
     max_occupancy = 0
     grants_by_output: dict[tuple[str, str], int] = defaultdict(int)
+    grants_by_input_output: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
     packet_first_arrival: dict[int, int] = {}
 
     for packet_id, demand in enumerate(demands):
@@ -230,6 +231,7 @@ def simulate_vc_router(
 
             rr_last[edge] = input_key
             grants_by_output[edge] += 1
+            grants_by_input_output[(edge, input_key)] += 1
             link_transmissions += 1
             arrival_cycle = cycle + 1 + config.link_latency_cycles
             heappush(
@@ -262,6 +264,31 @@ def simulate_vc_router(
             "latency_cycles": max(finishes) if finishes else 0,
         })
 
+    packet_latencies = sorted(p["latency_cycles"] for p in packets)
+
+    def percentile(values: list[int], fraction: float) -> int:
+        """Nearest-rank percentile; empty samples produce zero."""
+        if not values:
+            return 0
+        rank = max(1, int((fraction * len(values)) + 0.999999999))
+        return values[min(rank - 1, len(values) - 1)]
+
+    output_fairness = {}
+    for edge in sorted(grants_by_output):
+        contenders = sorted(
+            key for (output, key) in grants_by_input_output if output == edge
+        )
+        counts = [grants_by_input_output[(edge, key)] for key in contenders]
+        total = sum(counts)
+        squares = sum(value * value for value in counts)
+        output_fairness[f"{edge[0]}->{edge[1]}"] = {
+            "jains_index": (total * total / (len(counts) * squares)) if squares else 1.0,
+            "input_grants": {
+                f"{key[0]}:{key[1]}:vc{key[2]}": grants_by_input_output[(edge, key)]
+                for key in contenders
+            },
+        }
+
     return {
         "model": "integrated_vc_wormhole_router",
         "time_unit": "cycle",
@@ -281,6 +308,15 @@ def simulate_vc_router(
         "average_packet_latency_cycles": (
             sum(p["latency_cycles"] for p in packets) / len(packets) if packets else 0.0
         ),
+        "packet_latency_p50_cycles": percentile(packet_latencies, 0.50),
+        "packet_latency_p95_cycles": percentile(packet_latencies, 0.95),
+        "packet_latency_p99_cycles": percentile(packet_latencies, 0.99),
+        "throughput_flits_per_cycle": (
+            delivered / max((p["completion_cycle"] for p in packets), default=0)
+            if max((p["completion_cycle"] for p in packets), default=0) > 0 else 0.0
+        ),
+        "output_fairness": output_fairness,
+        "fairness_definition": "Jain index over input-queue grant counts for each directed output; excludes queues receiving zero grants",
         "max_input_buffer_occupancy": max_occupancy,
         "input_buffer_depth_per_vc": config.input_buffer_depth,
         "virtual_channels_per_directed_link": config.virtual_channels,
