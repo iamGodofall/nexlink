@@ -121,3 +121,28 @@ def analyze_channel_dependencies(
             else "Cycles indicate potential deadlock dependencies; this is not proof of an actual deadlock."
         ),
     }
+
+
+def analyze_shortest_path_routing(topology: Topology) -> dict[str, object]:
+    """Analyze deterministic shortest paths for every ordered node pair.
+
+    This is broader than analyzing only a sampled/generated workload: every
+    source-destination pair is included. It still analyzes one deterministic
+    shortest path per pair, not every equal-cost path or adaptive route.
+    """
+    routes = tuple(
+        topology.shortest_path(source, destination)
+        for source in topology.nodes
+        for destination in topology.nodes
+        if source != destination
+    )
+    result = analyze_channel_dependencies(topology, routes)
+    result["analysis_scope"] = "one deterministic shortest path for every ordered source-destination pair"
+    result["ordered_pairs"] = len(routes)
+    result["routing_policy"] = "topology.shortest_path"
+    result["coverage_limitations"] = [
+        "does not enumerate alternative equal-cost shortest paths",
+        "does not analyze adaptive or fault-recovery routes",
+        "does not model virtual channels, buffers, credits, or allocator state",
+    ]
+    return result
