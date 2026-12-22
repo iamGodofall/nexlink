@@ -42,7 +42,7 @@ The `router_resources.py` module introduces an executable resource-allocation co
 
 The allocator enforces that one input-VC packet request cannot own multiple output VCs at once. The wormhole lease manager also prevents two active packets from claiming the same input VC. The allocator now also includes a packet-lifetime lease state machine: a HEAD acquires a downstream VC, BODY flits must present the same packet owner and retain that lease, TAIL releases it, and a SINGLE flit acquires/releases atomically. Invalid body/tail ordering and duplicate active heads are rejected. This captures the essential wormhole ownership rule, but remains a resource-state primitive rather than an integrated router timing model.
 
-This module is deliberately **not yet a complete virtual-channel router**. It does not connect VC ownership to flit queues, credit counters, route computation, crossbar traversal, packet-tail release timing, or a cycle scheduler. Its tests validate allocator exclusivity, idempotent requests, exact-owner release, reuse, and round-robin fairness. The next integration milestone must define packet head/body/tail state and prove that a downstream VC is held until the tail flit releases it.
+This module remains a resource-state primitive, not the timing implementation. The integrated virtual-channel wormhole router described below now connects VC ownership to flit queues, credits, deterministic route progression, packet-tail lifetime, and a cycle scheduler. Keep primitive-level allocator tests separate from integrated timing-model tests.
 
 ### Integrated virtual-channel wormhole router
 
@@ -56,6 +56,8 @@ PYTHONPATH=sim python -m nexlink_sim.cli --model vc-router --topology mesh --nod
 ```
 
 **Model boundary:** deterministic shortest-path routes; unbounded endpoint injection; one flit per cycle per directed output; fixed per-link VC pools; no adaptive routing, packet reordering, separate VC allocator/switch allocator pipeline stages, crossbar internal speedup, credit-return wire latency, link-level retry/error handling, clock-domain crossing, PHY, power, area, or thermal model. It is an integrated executable research model, not a cycle-accurate commercial router or deadlock-freedom proof. Routing deadlock and starvation require additional adversarial workloads and formal analysis.
+
+**Reported performance metrics:** packet latency percentiles use the nearest-rank definition over packet completion cycles, measured from cycle zero (all offered packets are injected at cycle zero in this model). `p50`, `p95`, and `p99` are completion-time distribution summaries, not per-flit latency percentiles. Throughput is delivered flits divided by the final packet completion cycle (zero when the makespan is zero). Per-output Jain fairness is computed over input queues that received at least one grant on that directed output: J = (sum(x_i))^2 / (n * sum(x_i^2)), where x_i is that queue's grant count and n is the number of observed contenders. Excluding zero-grant queues means this metric measures balance among served queues; it does not detect starvation by a queue that never wins. Raw per-input grant counts are emitted so starvation can be inspected separately.
 
 ## Run
 
