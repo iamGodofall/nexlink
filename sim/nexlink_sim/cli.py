@@ -4,12 +4,15 @@ from __future__ import annotations
 import argparse
 import json
 from .simulator import SimulationConfig, simulate
+from .flit_simulator import FlitSimulationConfig, simulate_flit_pipeline
 from .topology import fully_connected, mesh, ring
 from .traffic import all_to_all, permutation
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run a deterministic NEXLINK network experiment.")
+    parser.add_argument("--model", choices=("store-forward", "flit-pipeline"), default="store-forward")
+    parser.add_argument("--link-latency", type=int, default=1, help="propagation cycles per hop (flit-pipeline model)")
     parser.add_argument("--topology", choices=("ring", "mesh", "torus", "fully-connected"), default="ring")
     parser.add_argument("--nodes", type=int, default=4, help="node count (ring/fully-connected) or square side (mesh/torus)")
     parser.add_argument("--traffic", choices=("all-to-all", "permutation"), default="all-to-all")
@@ -35,11 +38,18 @@ def main() -> None:
     else:
         workload = permutation(graph.nodes, flits=args.flits)
 
-    result = simulate(graph, workload, SimulationConfig(args.link_rate, args.router_latency))
+    if args.model == "store-forward":
+        result = simulate(graph, workload, SimulationConfig(args.link_rate, args.router_latency))
+    else:
+        result = simulate_flit_pipeline(
+            graph,
+            workload,
+            FlitSimulationConfig(args.link_latency, args.router_latency),
+        )
     result["experiment"] = {
         "topology": args.topology,
         "nodes": len(graph.nodes),
-        "traffic": args.traffic,
+        "traffic": args.traffic,\n        "model": args.model,
     }
     print(json.dumps(result, indent=2, sort_keys=True))
 
