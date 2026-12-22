@@ -120,3 +120,17 @@ PYTHONPATH=sim python -m unittest discover -s tests -p 'test_positive_geometry.p
 ```
 
 This is intentionally a tiny-instance research prototype: active-set enumeration is combinatorial, boundedness is assumed rather than proved, and the implementation does not yet compute facets, canonical forms, residues, or triangulations. It is not a general polyhedral solver or a router.
+
+
+### Physarum-inspired conductance adaptation
+
+The fixed-topology single-source/single-sink model in `nexlink_sim/physarum.py` solves a quasi-static pressure field and updates edge conductance using sublinear flow reinforcement:
+
+```
+D_e(next) = clamp((1 - evaporation) * D_e
+                  + reinforcement * |Q_e|^gamma)
+Q_e = D_e * |p_u - p_v|
+0 < gamma < 1
+```
+
+The sublinear exponent addresses a defect found in the original linear update: conductances grew exponentially and saturated the maximum bound even on a simple direct-versus-detour graph. The revised model is finite in that tested case; this is not a proof of global convergence or biological fidelity. It remains a network-design experiment, not a packet router.
