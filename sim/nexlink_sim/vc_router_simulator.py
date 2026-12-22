@@ -23,13 +23,11 @@ class VCRouterConfig:
     virtual_channels: int = 2
     link_latency_cycles: int = 1
     router_latency_cycles: int = 1
-    credit_return_latency_cycles: int = 0
 
     def __post_init__(self) -> None:
         if self.input_buffer_depth < 1 or self.virtual_channels < 1:
             raise ValueError("buffer depth and virtual_channels must be positive")
-        if (self.link_latency_cycles < 0 or self.router_latency_cycles < 0
-                or self.credit_return_latency_cycles < 0):
+        if self.link_latency_cycles < 0 or self.router_latency_cycles < 0:
             raise ValueError("latencies cannot be negative")
 
 
@@ -40,13 +38,12 @@ def _assert_credit_pipeline_invariants(
     owners: dict,
     queues: dict,
     events: list[tuple],
-    credit_events: list[tuple],
 ) -> None:
     """Check each VC's concrete sender/forward/receiver credit accounting.
 
     The event heap is the forward pipeline; non-LOCAL input queues are receiver
-    FIFOs; credit_events are reverse credits in flight. Reserved occupancy must
-    equal the sum of all three stages.
+    FIFOs. This simulator returns credits immediately on receiver consumption,
+    so no reverse-credit flight stage exists in this concrete projection.
     """
     forward_counts: dict[tuple[tuple[str, str], int], int] = defaultdict(int)
     active_packets: dict[tuple[tuple[str, str], int], set[int]] = defaultdict(set)
@@ -56,11 +53,6 @@ def _assert_credit_pipeline_invariants(
         key = (edge, vc)
         forward_counts[key] += 1
         active_packets[key].add(flit[0])
-
-    reverse_counts: dict[tuple[tuple[str, str], int], int] = defaultdict(int)
-    for event in credit_events:
-        _, _, edge, vc = event
-        reverse_counts[(edge, vc)] += 1
 
     receiver_counts: dict[tuple[tuple[str, str], int], int] = defaultdict(int)
     for input_key, queue in queues.items():
@@ -74,7 +66,7 @@ def _assert_credit_pipeline_invariants(
     for edge in edges:
         for vc in range(vc_count):
             key = (edge, vc)
-            observed = forward_counts[key] + receiver_counts[key] + reverse_counts[key]
+            observed = forward_counts[key] + receiver_counts[key]
             tracked = occupancy.get(key, 0)
             if tracked != observed:
                 raise RuntimeError(
@@ -116,7 +108,6 @@ def simulate_vc_router(
     queues: dict[tuple[str, str, int], deque] = defaultdict(deque)
     routes = [topology.shortest_path(d.source, d.destination) for d in demands]
     events: list[tuple[int, int, tuple[str, str], int, tuple]] = []
-    credit_events: list[tuple[int, int, tuple[str, str], int]] = []
     serial = count()
     packet_done: dict[int, list[int]] = defaultdict(list)
     packet_flit_count = [d.flits for d in demands]
@@ -138,8 +129,6 @@ def simulate_vc_router(
     link_transmissions = 0
     credits_reserved = 0
     credits_returned = 0
-    credits_return_events = 0
-    max_reverse_credit_inflight = 0
     max_occupancy = 0
     grants_by_output: dict[tuple[str, str], int] = defaultdict(int)
     grants_by_input_output: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
@@ -178,20 +167,9 @@ def simulate_vc_router(
         if verify_credit_pipeline:
             _assert_credit_pipeline_invariants(
                 directed_outputs, config.virtual_channels, occupancy, owners,
-                queues, events, credit_events,
+                queues, events,
             )
             credit_pipeline_invariant_checks += 1
-
-    def return_credit(edge: tuple[str, str], vc: int, at_cycle: int) -> None:
-        nonlocal credits_returned, credits_return_events, max_reverse_credit_inflight
-        if config.credit_return_latency_cycles == 0:
-            occupancy[(edge, vc)] -= 1
-            credits_returned += 1
-            return
-        due = at_cycle + config.credit_return_latency_cycles
-        heappush(credit_events, (due, next(serial), edge, vc))
-        credits_return_events += 1
-        max_reverse_credit_inflight = max(max_reverse_credit_inflight, len(credit_events))
 
     check_credit_pipeline()
 
@@ -202,16 +180,7 @@ def simulate_vc_router(
                 "possible routing deadlock or insufficient horizon"
             )
 
-        # Return credits whose reverse propagation has completed.
-        while credit_events and credit_events[0][0] <= cycle:
-            _, _, edge, vc = heappop(credit_events)
-            if occupancy[(edge, vc)] <= 0:
-                raise RuntimeError("reverse credit underflow")
-            occupancy[(edge, vc)] -= 1
-            credits_returned += 1
-        check_credit_pipeline()
-
-        # Complete forward link traversals.
+        # Complete link traversals. Tail arrival returns ownership to the VC pool.
         while events and events[0][0] <= cycle:
             _, _, edge, vc, flit = heappop(events)
             packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
@@ -220,7 +189,8 @@ def simulate_vc_router(
                 delivered += 1
                 packet_done[packet_id].append(cycle)
                 packet_first_arrival.setdefault(packet_id, cycle)
-                return_credit(edge, vc, cycle)
+                occupancy[(edge, vc)] -= 1
+                credits_returned += 1
                 # A destination consumes the flit at arrival, so its tail
                 # releases the VC immediately (there is no router input queue).
                 if kind in ("tail", "single"):
@@ -313,7 +283,8 @@ def simulate_vc_router(
                 credit_key = (incoming_edge, input_key[2])
                 if occupancy[credit_key] <= 0:
                     raise RuntimeError("input credit underflow")
-                return_credit(incoming_edge, input_key[2], cycle)
+                occupancy[credit_key] -= 1
+                credits_returned += 1
 
                 # The upstream-owned downstream VC remains leased until this
                 # packet's tail leaves the receiver input buffer. Releasing at
@@ -343,20 +314,6 @@ def simulate_vc_router(
             )
             check_credit_pipeline()
         cycle += 1
-
-    # Final delivery may precede arrival of its reverse credits; drain them.
-    while credit_events:
-        due_cycle = credit_events[0][0]
-        if due_cycle >= max_cycles:
-            raise RuntimeError(f"credit-return pipeline exceeded max_cycles={max_cycles}")
-        cycle = max(cycle, due_cycle)
-        while credit_events and credit_events[0][0] <= cycle:
-            _, _, edge, vc = heappop(credit_events)
-            if occupancy[(edge, vc)] <= 0:
-                raise RuntimeError("reverse credit underflow")
-            occupancy[(edge, vc)] -= 1
-            credits_returned += 1
-        check_credit_pipeline()
 
     check_credit_pipeline()
     outstanding = sum(occupancy.values())
@@ -423,8 +380,6 @@ def simulate_vc_router(
         "credit_conservation": "passed",
         "credit_pipeline_invariant": "passed" if verify_credit_pipeline else "not_checked",
         "credit_pipeline_invariant_checks": credit_pipeline_invariant_checks,
-        "reverse_credit_events": credits_return_events,
-        "max_reverse_credit_inflight": max_reverse_credit_inflight,
         "vc_ownership": "all_released",
         "makespan_cycles": max((p["completion_cycle"] for p in packets), default=0),
         "average_packet_latency_cycles": (
@@ -446,7 +401,6 @@ def simulate_vc_router(
         "config": {
             "link_latency_cycles": config.link_latency_cycles,
             "router_latency_cycles": config.router_latency_cycles,
-            "credit_return_latency_cycles": config.credit_return_latency_cycles,
             "routing": "deterministic_shortest_path",
             "arbitration": "round_robin_per_directed_output",
             "endpoint_injection_queue": "unbounded",
