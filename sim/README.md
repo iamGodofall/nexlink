@@ -48,7 +48,7 @@ This module is deliberately **not yet a complete virtual-channel router**. It do
 
 The `vc_router_simulator.py` model integrates finite per-VC input buffers, packet head/body/tail progression, downstream VC allocation, packet-scoped VC ownership, per-output round-robin arbitration, one-flit/cycle directed-link service, propagation delay, router readiness delay, and per-VC credit backpressure.
 
-A HEAD acquires a downstream VC. BODY flits retain the same lease. TAIL releases the VC only when the tail reaches the downstream input, not when it is launched. A one-flit SINGLE packet acquires a VC atomically and releases it on arrival. Every link launch reserves one downstream input-VC credit; forwarding or endpoint consumption returns it. Completion checks that all credits have been returned and all VC leases have been released.
+A HEAD acquires a downstream VC. BODY flits retain the same lease. TAIL releases the VC only when it leaves the downstream input buffer after being forwarded or consumed—not when it is launched or merely arrives. A one-flit SINGLE packet acquires a VC atomically and releases it on arrival. Every link launch reserves one downstream input-VC credit; forwarding or endpoint consumption returns it. Completion checks that all credits have been returned and all VC leases have been released.
 
 Run:
 ```bash
