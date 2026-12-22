@@ -36,7 +36,8 @@ class VCRouterConfig:
             raise ValueError("latencies cannot be negative")
         if self.buffer_allocation_mode not in {"fixed", "shared", "banked"}:
             raise ValueError("buffer_allocation_mode must be 'fixed', 'shared', or 'banked'")
-        if (not isinstance(self.buffer_bank_count, int)
+        if self.buffer_allocation_mode == "banked" and (
+                not isinstance(self.buffer_bank_count, int)
                 or isinstance(self.buffer_bank_count, bool)
                 or self.buffer_bank_count < 1
                 or self.buffer_bank_count > self.virtual_channels):
