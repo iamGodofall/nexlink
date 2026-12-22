@@ -2,9 +2,9 @@
 
 **An open compute-interconnect research programme by SILICONA.**
 
-NEXLINK investigates an interoperable, high-performance fabric for communication among heterogeneous processors, AI accelerators, memory devices, chiplets, and compute systems.
+NEXLINK investigates how heterogeneous compute fabrics can become more measurable, portable, efficient, and adaptable. The programme spans workload-aware fabric intelligence, reproducible architecture exploration, interoperability research, and—where evidence justifies it—new protocol, switch, link, and silicon technology.
 
-The objective is not to reproduce a single vendor's implementation. It is to research, specify, prototype, and rigorously evaluate an open architecture for scale-up computing.
+NEXLINK does not assume that another proprietary interconnect is what the market needs. It will first prove where existing fabrics fail to meet a measurable customer requirement, then build the smallest defensible solution.
 
 > **Research principle:** measure the system, not the marketing claim. Every performance statement must identify its workload, topology, configuration, measurement method, and evidence.
 
@@ -16,6 +16,12 @@ The objective is not to reproduce a single vendor's implementation. It is to res
 - **Benchmarks:** No NEXLINK performance claims have been established
 
 NEXLINK is an ambitious research programme. The repository distinguishes proposals, hypotheses, simulations, synthesized results, and measured hardware results.
+
+## Why NEXLINK should exist
+
+NEXLINK's initial competitive thesis is an independent fabric-intelligence and reference platform: model workloads and topologies, explain bottlenecks, compare heterogeneous fabric choices, and produce reproducible evidence. A new wire protocol or custom silicon is a possible long-term outcome—not a prerequisite or an unproven marketing claim. See [the competitive thesis and falsification plan](docs/strategy/competitive-thesis.md).
+
+NEXLINK must earn adoption through end-to-end application performance, cost per useful work, tail latency, resilience, portability, operational simplicity, and trustworthy evidence. Openness alone is not a customer benefit unless it produces one of these outcomes.
 
 ## Research scope
 
@@ -46,6 +52,7 @@ These boundaries are research proposals, not a frozen specification. See [the ar
 - `docs/research/` — hypotheses, prior art, and evidence policy
 - `docs/benchmarks/` — workload definitions and measurement methodology
 - `docs/roadmap/` — staged engineering plan
+- `docs/strategy/` — customer value, competitive positioning, and falsification criteria
 - `sim/` — topology, traffic, packet/flit/buffered simulation, channel-dependency analysis, and experiment CLI
 - `tests/` — deterministic model tests
 - `CONTRIBUTING.md` — contribution process
