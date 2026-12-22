@@ -134,3 +134,8 @@ Q_e = D_e * |p_u - p_v|
 ```
 
 The sublinear exponent addresses a defect found in the original linear update: conductances grew exponentially and saturated the maximum bound even on a simple direct-versus-detour graph. The revised model is finite in that tested case; this is not a proof of global convergence or biological fidelity. It remains a network-design experiment, not a packet router.
+
+
+### Constrained Markov policy geometry
+
+`nexlink_sim/markov_kernel.py` supports an allowed-transition relation for finite Markov controllers. Forbidden transitions must have exactly zero probability. For state i with k_i allowed successors, the policy-space dimension is `sum_i(k_i - 1)` and the deterministic policy count is `product_i k_i`. This is a product of simplices and a constrained face of the unrestricted Markov-kernel polytope. It encodes local action admissibility only; global safety and liveness require separate verification.
