@@ -32,3 +32,12 @@ crossbar-to-bank wiring, allocator pipeline delay, fragmentation, timing,
 power, area or thermal effects. A physically banked shared pool may not behave
 like a zero-cost unified memory. The experiment establishes only the behavior
 of the encoded allocation policy.
+
+
+## Banked shared-buffer experiment
+
+The integrated router now has a third logical allocation mode, `banked`. It partitions the same aggregate slot budget across a configurable number of banks and maps VC index (v) to bank (v \bmod B). VCs may borrow unused capacity from other VCs in their bank while preserving each peer's unmet minimum guarantee. Capacity in another bank is intentionally inaccessible: this models locality/partitioning and exposes the trade-off between local sharing and stranded capacity. `shared` is the one-bank limiting case; `fixed` retains independent per-VC limits.
+
+This is still an allocation abstraction, **not** an SRAM implementation. It does not yet model bank read/write ports, simultaneous accesses, crossbar bandwidth, bank conflicts, allocator pipeline stages, wire delay, area, power, or physical timing. The tests establish accounting and a bounded borrowing case only. They do not establish that banking improves performance or PPA.
+
+Example configuration: `VCRouterConfig(input_buffer_depth=2, virtual_channels=4, buffer_allocation_mode="banked", buffer_bank_count=2, shared_buffer_minimum_per_vc=1)`. Compare fixed, banked and shared modes with identical aggregate capacity and traffic; report both gains and capacity stranded in other banks.

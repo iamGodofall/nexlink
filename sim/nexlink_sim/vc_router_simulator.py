@@ -26,6 +26,7 @@ class VCRouterConfig:
     credit_return_latency_cycles: int = 0
     buffer_allocation_mode: str = "fixed"
     shared_buffer_minimum_per_vc: int = 1
+    buffer_bank_count: int = 2
 
     def __post_init__(self) -> None:
         if self.input_buffer_depth < 1 or self.virtual_channels < 1:
@@ -33,17 +34,26 @@ class VCRouterConfig:
         if min(self.link_latency_cycles, self.router_latency_cycles,
                self.credit_return_latency_cycles) < 0:
             raise ValueError("latencies cannot be negative")
-        if self.buffer_allocation_mode not in {"fixed", "shared"}:
-            raise ValueError("buffer_allocation_mode must be 'fixed' or 'shared'")
+        if self.buffer_allocation_mode not in {"fixed", "shared", "banked"}:
+            raise ValueError("buffer_allocation_mode must be 'fixed', 'shared', or 'banked'")
+        if (not isinstance(self.buffer_bank_count, int)
+                or isinstance(self.buffer_bank_count, bool)
+                or self.buffer_bank_count < 1
+                or self.buffer_bank_count > self.virtual_channels):
+            raise ValueError("buffer_bank_count must be an integer in [1, virtual_channels]")
         if (not isinstance(self.shared_buffer_minimum_per_vc, int)
                 or isinstance(self.shared_buffer_minimum_per_vc, bool)
                 or self.shared_buffer_minimum_per_vc < 0
                 or self.shared_buffer_minimum_per_vc > self.input_buffer_depth):
             raise ValueError("shared_buffer_minimum_per_vc must be an integer in [0, input_buffer_depth]")
-        if (self.buffer_allocation_mode == "shared"
-                and self.shared_buffer_minimum_per_vc * self.virtual_channels
-                > self.input_buffer_depth * self.virtual_channels):
-            raise ValueError("shared VC guarantees exceed the shared pool capacity")
+        if self.buffer_allocation_mode in {"shared", "banked"}:
+            bank_count = 1 if self.buffer_allocation_mode == "shared" else self.buffer_bank_count
+            total_capacity = self.input_buffer_depth * self.virtual_channels
+            for bank in range(bank_count):
+                members = sum(1 for vc in range(self.virtual_channels) if vc % bank_count == bank)
+                bank_capacity = total_capacity // bank_count + (1 if bank < total_capacity % bank_count else 0)
+                if self.shared_buffer_minimum_per_vc * members > bank_capacity:
+                    raise ValueError("VC guarantees exceed capacity in at least one buffer bank")
 
 
 def _assert_credit_pipeline_invariants(
@@ -319,20 +329,19 @@ def simulate_vc_router(
                 if config.buffer_allocation_mode == "fixed":
                     has_capacity = occupancy[(edge, vc)] < config.input_buffer_depth
                 else:
-                    pool_capacity = config.input_buffer_depth * config.virtual_channels
-                    pool_used = sum(
-                        occupancy[(edge, pool_vc)]
-                        for pool_vc in range(config.virtual_channels)
-                    )
-                    free = pool_capacity - pool_used
+                    bank_count = 1 if config.buffer_allocation_mode == "shared" else config.buffer_bank_count
+                    bank = vc % bank_count
+                    bank_vcs = [
+                        candidate for candidate in range(config.virtual_channels)
+                        if candidate % bank_count == bank
+                    ]
+                    total_capacity = config.input_buffer_depth * config.virtual_channels
+                    bank_capacity = total_capacity // bank_count + (1 if bank < total_capacity % bank_count else 0)
+                    bank_used = sum(occupancy[(edge, candidate)] for candidate in bank_vcs)
+                    free = bank_capacity - bank_used
                     protected_for_others = sum(
-                        max(
-                            0,
-                            config.shared_buffer_minimum_per_vc
-                            - occupancy[(edge, other_vc)],
-                        )
-                        for other_vc in range(config.virtual_channels)
-                        if other_vc != vc
+                        max(0, config.shared_buffer_minimum_per_vc - occupancy[(edge, other_vc)])
+                        for other_vc in bank_vcs if other_vc != vc
                     )
                     has_capacity = free > 0 and free - 1 >= protected_for_others
                 if not has_capacity:
@@ -376,14 +385,15 @@ def simulate_vc_router(
                     0 <= occupancy[(edge, selected_vc)] <= config.input_buffer_depth
                 )
             else:
-                pool_occupancy = sum(
-                    occupancy[(edge, pool_vc)]
-                    for pool_vc in range(config.virtual_channels)
-                )
-                pool_capacity = config.input_buffer_depth * config.virtual_channels
+                bank_count = 1 if config.buffer_allocation_mode == "shared" else config.buffer_bank_count
+                bank = selected_vc % bank_count
+                bank_vcs = [vc for vc in range(config.virtual_channels) if vc % bank_count == bank]
+                total_capacity = config.input_buffer_depth * config.virtual_channels
+                bank_capacity = total_capacity // bank_count + (1 if bank < total_capacity % bank_count else 0)
+                bank_occupancy = sum(occupancy[(edge, vc)] for vc in bank_vcs)
                 within_capacity = (
-                    0 <= occupancy[(edge, selected_vc)] <= pool_capacity
-                    and pool_occupancy <= pool_capacity
+                    0 <= occupancy[(edge, selected_vc)] <= bank_capacity
+                    and bank_occupancy <= bank_capacity
                 )
             if not within_capacity:
                 raise RuntimeError("downstream buffer-pool capacity violated")
@@ -507,7 +517,12 @@ def simulate_vc_router(
         "buffer_allocation_mode": config.buffer_allocation_mode,
         "shared_buffer_minimum_per_vc": (
             config.shared_buffer_minimum_per_vc
-            if config.buffer_allocation_mode == "shared" else None
+            if config.buffer_allocation_mode in {"shared", "banked"} else None
+        ),
+        "buffer_bank_count": (
+            1 if config.buffer_allocation_mode == "shared"
+            else config.buffer_bank_count if config.buffer_allocation_mode == "banked"
+            else None
         ),
         "buffer_capacity_slots_per_directed_link": (
             config.input_buffer_depth * config.virtual_channels
@@ -519,6 +534,7 @@ def simulate_vc_router(
             "credit_return_latency_cycles": config.credit_return_latency_cycles,
             "buffer_allocation_mode": config.buffer_allocation_mode,
             "shared_buffer_minimum_per_vc": config.shared_buffer_minimum_per_vc,
+            "buffer_bank_count": config.buffer_bank_count,
             "buffer_capacity_slots_per_directed_link": (
                 config.input_buffer_depth * config.virtual_channels
             ),

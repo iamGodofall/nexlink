@@ -297,6 +297,47 @@ class IntegratedVCRouterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             VCRouterConfig(shared_buffer_minimum_per_vc=-1)
 
+
+    def test_banked_pool_shares_within_bank_without_cross_bank_borrowing(self):
+        graph = Topology("banked-buffer-isolation")
+        graph.add_edge("a", "b")
+        demand = (Demand("a", "b", 16),)
+        common = dict(
+            input_buffer_depth=2,
+            virtual_channels=4,
+            link_latency_cycles=4,
+            router_latency_cycles=0,
+            credit_return_latency_cycles=4,
+            shared_buffer_minimum_per_vc=1,
+        )
+        fixed = simulate_vc_router(
+            graph, demand, VCRouterConfig(**common, buffer_allocation_mode="fixed")
+        )
+        banked = simulate_vc_router(
+            graph, demand, VCRouterConfig(
+                **common, buffer_allocation_mode="banked", buffer_bank_count=2
+            )
+        )
+        shared = simulate_vc_router(
+            graph, demand, VCRouterConfig(**common, buffer_allocation_mode="shared")
+        )
+        self.assertEqual(fixed["buffer_capacity_slots_per_directed_link"], 8)
+        self.assertEqual(banked["buffer_capacity_slots_per_directed_link"], 8)
+        self.assertEqual(shared["buffer_capacity_slots_per_directed_link"], 8)
+        self.assertGreater(banked["max_input_buffer_occupancy"], 2)
+        self.assertLessEqual(banked["max_input_buffer_occupancy"], 4)
+        self.assertLess(banked["credit_stalls"], fixed["credit_stalls"])
+        self.assertEqual(banked["buffer_bank_count"], 2)
+        self.assertEqual(banked["credits_reserved"], banked["credits_returned"])
+        self.assertEqual(banked["credit_pipeline_invariant"], "passed")
+        self.assertEqual(shared["credits_reserved"], shared["credits_returned"])
+
+    def test_invalid_bank_count_is_rejected(self):
+        with self.assertRaises(ValueError):
+            VCRouterConfig(2, 2, buffer_allocation_mode="banked", buffer_bank_count=3)
+        with self.assertRaises(ValueError):
+            VCRouterConfig(2, 2, buffer_allocation_mode="banked", buffer_bank_count=0)
+
     def test_negative_credit_return_latency_is_rejected(self):
         with self.assertRaises(ValueError):
             VCRouterConfig(1, 1, 0, 0, -1)
