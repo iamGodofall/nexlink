@@ -173,3 +173,16 @@ credit bounds, exclusive ownership, packet-to-VC consistency and FIFO order.
 A negative-control mode injects early tail release. This model has instantaneous
 local credit return and is not a timed multi-router proof. See
 [the multi-VC model note](../docs/research/multi-vc-credit-model.md).
+
+
+### Explicit credit-pipeline model
+
+`nexlink_sim/credit_pipeline_model.py` separates sender credits, forward flits
+in flight, receiver-buffer occupancy, and reverse credits in flight. It
+exhaustively checks the per-VC conservation equation
+`capacity = sender credits + forward flits + receiver flits + returning credits`
+under every reachable interleaving of launch, arrival, consume, and credit
+return. It also checks VC exclusivity, FIFO order and tail-release timing, with
+a negative-control fault injection. This remains a bounded abstract model,
+not a timed or multi-router hardware proof. See
+[the explicit credit-pipeline note](../docs/research/credit-pipeline-model.md).
