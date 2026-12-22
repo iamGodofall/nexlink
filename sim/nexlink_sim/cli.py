@@ -9,14 +9,16 @@ from .topology import fully_connected, mesh, ring
 from .traffic import all_to_all, permutation
 from .deadlock import analyze_shortest_path_routing
 from .buffered_simulator import BufferedSimulationConfig, simulate_finite_buffers
+from .vc_router_simulator import VCRouterConfig, simulate_vc_router
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run a deterministic NEXLINK network experiment.")
-    parser.add_argument("--model", choices=("store-forward", "flit-pipeline", "finite-buffer"), default="store-forward")
+    parser.add_argument("--model", choices=("store-forward", "flit-pipeline", "finite-buffer", "vc-router"), default="store-forward")
     parser.add_argument("--analyze-dependencies", action="store_true", help="include channel-dependency cycle analysis for generated routes")
     parser.add_argument("--link-latency", type=int, default=1, help="propagation cycles per hop")
-    parser.add_argument("--buffer-depth", type=int, default=4, help="finite-buffer model: receiver input slots per directed link")
+    parser.add_argument("--buffer-depth", type=int, default=4, help="receiver input slots per virtual channel")
+    parser.add_argument("--virtual-channels", type=int, default=2, help="vc-router model: downstream virtual channels per directed link")
     parser.add_argument("--topology", choices=("ring", "mesh", "torus", "fully-connected"), default="ring")
     parser.add_argument("--nodes", type=int, default=4, help="node count (ring/fully-connected) or square side (mesh/torus)")
     parser.add_argument("--traffic", choices=("all-to-all", "permutation"), default="all-to-all")
@@ -27,7 +29,7 @@ def main() -> None:
 
     if args.nodes < 2:
         parser.error("--nodes must be at least 2")
-    if args.flits < 1 or args.link_rate < 1 or args.router_latency < 0 or args.link_latency < 0 or args.buffer_depth < 1:
+    if args.flits < 1 or args.link_rate < 1 or args.router_latency < 0 or args.link_latency < 0 or args.buffer_depth < 1 or args.virtual_channels < 1:
         parser.error("--flits and --link-rate must be positive; buffer depth must be positive; latencies cannot be negative")
     if args.model == "flit-pipeline" and args.link_rate != 1:
         parser.error("flit-pipeline currently models exactly one flit per cycle per directed link")
