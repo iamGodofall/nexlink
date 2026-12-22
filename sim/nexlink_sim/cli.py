@@ -8,6 +8,7 @@ from .flit_simulator import FlitSimulationConfig, simulate_flit_pipeline
 from .topology import fully_connected, mesh, ring
 from .traffic import all_to_all, permutation
 from .deadlock import analyze_shortest_path_routing
+from .deadlock_analysis import analyze_minimal_routing_dependencies
 from .buffered_simulator import BufferedSimulationConfig, simulate_finite_buffers
 from .vc_router_simulator import VCRouterConfig, simulate_vc_router
 
@@ -16,6 +17,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run a deterministic NEXLINK network experiment.")
     parser.add_argument("--model", choices=("store-forward", "flit-pipeline", "finite-buffer", "vc-router"), default="store-forward")
     parser.add_argument("--analyze-dependencies", action="store_true", help="include channel-dependency cycle analysis for generated routes")
+    parser.add_argument("--analyze-adaptive-dependencies", action="store_true", help="analyze the union channel-dependency graph for all minimal adaptive-routing turns")
     parser.add_argument("--link-latency", type=int, default=1, help="propagation cycles per hop")
     parser.add_argument("--buffer-depth", type=int, default=4, help="receiver input slots per virtual channel")
     parser.add_argument("--virtual-channels", type=int, default=2, help="vc-router model: downstream virtual channels per directed link")
@@ -79,6 +81,10 @@ def main() -> None:
         )
     if args.analyze_dependencies:
         result["channel_dependency_analysis"] = analyze_shortest_path_routing(graph)
+    if args.analyze_adaptive_dependencies:
+        result["minimal_adaptive_channel_dependency_analysis"] = (
+            analyze_minimal_routing_dependencies(graph)
+        )
     result["experiment"] = {
         "topology": args.topology,
         "nodes": len(graph.nodes),
