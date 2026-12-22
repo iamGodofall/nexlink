@@ -11,7 +11,7 @@ class PhysarumConductanceTests(unittest.TestCase):
         graph.add_edge("s", "a")
         graph.add_edge("a", "t")
         result = solve_physarum_conductance(
-            graph, "s", "t", iterations=300,
+            graph, "s", "t", iterations=40,
             pressure_iterations=100, evaporation=0.05, reinforcement=0.5,
         )
         values = {
