@@ -188,6 +188,36 @@ class IntegratedVCRouterTests(unittest.TestCase):
             (edge,), 1, {(edge, 0): 2}, {(edge, 0): 7}, queues, events
         )
 
+
+    def test_reverse_credit_latency_delays_sender_reuse_and_is_conserved(self):
+        graph = Topology("reverse-credit")
+        graph.add_edge("a", "b")
+        result = simulate_vc_router(
+            graph, (Demand("a", "b", 3),),
+            VCRouterConfig(1, 1, 0, 0, 3),
+        )
+        self.assertEqual(result["delivered_flits"], 3)
+        self.assertEqual(result["credits_reserved"], 3)
+        self.assertEqual(result["credits_returned"], 3)
+        self.assertEqual(result["outstanding_credits"], 0)
+        self.assertGreater(result["credit_stalls"], 0)
+        self.assertEqual(result["reverse_credit_events"], 3)
+        self.assertGreater(result["max_reverse_credit_inflight"], 0)
+        self.assertEqual(result["credit_pipeline_invariant"], "passed")
+
+    def test_reverse_credit_latency_is_independent_of_forward_link_latency(self):
+        graph = Topology("reverse-credit-independent")
+        graph.add_edge("a", "b")
+        fast = simulate_vc_router(graph, (Demand("a", "b", 2),), VCRouterConfig(2, 1, 0, 0, 0))
+        delayed = simulate_vc_router(graph, (Demand("a", "b", 2),), VCRouterConfig(2, 1, 0, 0, 4))
+        self.assertEqual(fast["packets"][0]["completion_cycle"], delayed["packets"][0]["completion_cycle"])
+        self.assertGreater(delayed["makespan_cycles"], fast["makespan_cycles"])
+        self.assertEqual(delayed["credits_returned"], delayed["credits_reserved"])
+
+    def test_invalid_reverse_credit_latency(self):
+        with self.assertRaises(ValueError):
+            VCRouterConfig(1, 1, 0, 0, -1)
+
     def test_empty_workload(self):
         result = simulate_vc_router(ring(3), ())
         self.assertEqual(result["delivered_flits"], 0)
