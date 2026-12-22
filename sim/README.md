@@ -16,6 +16,18 @@ Accounts for packet serialization, independent full-duplex directed links, deter
 
 The routing-analysis module converts route sequences into a directed channel-dependency graph and uses strongly connected components to flag cyclic dependencies. The CLI analysis mode now examines one deterministic shortest path for every ordered source-destination pair, rather than only the traffic sample. It still does not enumerate equal-cost alternatives or adaptive/fault-recovery routes. A cycle is a **potential** deadlock condition for common wormhole-style resource allocation, not proof that a specific implementation deadlocks. The analysis applies only to the supplied route set and does not yet model virtual-channel allocation or buffer/credit state.
 
+### Finite-buffer / credit-backpressure model
+
+The finite-buffer model adds bounded receiver input queues. Each flit reserves a downstream input-buffer slot when its link transmission launches. That credit remains occupied through propagation and queue residence, and is released when the router forwards the flit or the destination consumes it. If the next receiver buffer has no credit, the upstream link cannot launch another flit: this is explicit backpressure.
+
+The model uses deterministic shortest paths, oldest-ready-first per-output arbitration, one flit/cycle per directed link, configurable link propagation and router delay. Endpoint injection queues are intentionally unbounded. The model assumes ideal crossbar connectivity and does not yet model input-allocator/output-allocator iterations, switch traversal contention, virtual channels, packet-level wormhole reservation, or a complete credit-return wire protocol. It is a bounded-buffer research model, not RTL or a deadlock-free design proof.
+
+Run a bounded-buffer experiment:
+
+```bash
+PYTHONPATH=sim python -m nexlink_sim.cli --model finite-buffer --topology mesh --nodes 3 --traffic all-to-all --flits 8 --buffer-depth 4 --link-latency 2 --router-latency 1 --analyze-dependencies
+```
+
 ### Flit-pipelined model
 
 The second simulator schedules individual flits through directed links. Each directed link serves one flit per cycle; propagation latency is modeled separately from serialization, so a packet's flits can pipeline across successive hops. Contention is deterministic, using event-ready time and insertion order.
@@ -40,13 +52,13 @@ The CLI emits JSON result bundles. Retain the exact command, source revision, mo
 
 ## Current limitations
 
-Neither traffic simulator currently includes finite input/output buffers, switch crossbar arbitration, virtual channels, credit-based flow control, adaptive routing, congestion feedback, retries, packet loss, link errors, clock-domain crossings, PHY overhead, power, area, or thermal effects. The separate channel-dependency analyzer flags cycles in supplied route sets; the CLI's all-pairs mode covers one deterministic shortest path per ordered pair, but does not prove implementation-level deadlock freedom. The flit model assumes one flit per cycle on every directed link and has no backpressure. Neither model is hardware evidence.
+The store-and-forward and unbounded flit-pipeline models do not include finite buffers or backpressure. The finite-buffer model includes bounded receiver input queues and credit reservations, but not virtual channels, a realistic allocator/crossbar pipeline, adaptive routing, congestion feedback, retries, packet loss, link errors, clock-domain crossings, PHY overhead, power, area, or thermal effects. The separate channel-dependency analyzer flags cycles in supplied route sets; the CLI's all-pairs mode covers one deterministic shortest path per ordered pair, but does not prove implementation-level deadlock freedom. The flit model assumes one flit per cycle on every directed link and has no backpressure. Neither model is hardware evidence.
 
 ## Research sequence
 
 1. Validate graph construction, routing, and deterministic scheduling.
-2. Add finite queues, explicit input/output buffering, and arbitration.
-3. Use channel-dependency analysis to guide virtual-channel allocation; then add credit flow control and deadlock analysis.
+2. Extend bounded input-buffer modeling with explicit allocator/crossbar timing and finite endpoint injection queues.
+3. Add virtual channels, credit-return latency, and routing/VC deadlock analysis.
 4. Add adaptive routing, congestion feedback, and workload traces.
 5. Validate model behavior against analytical bounds and published systems.
 6. Calibrate against FPGA measurements when a demonstrator exists.
