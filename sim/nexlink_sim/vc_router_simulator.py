@@ -24,6 +24,8 @@ class VCRouterConfig:
     link_latency_cycles: int = 1
     router_latency_cycles: int = 1
     credit_return_latency_cycles: int = 0
+    buffer_allocation_mode: str = "fixed"
+    shared_buffer_minimum_per_vc: int = 1
 
     def __post_init__(self) -> None:
         if self.input_buffer_depth < 1 or self.virtual_channels < 1:
@@ -31,6 +33,17 @@ class VCRouterConfig:
         if min(self.link_latency_cycles, self.router_latency_cycles,
                self.credit_return_latency_cycles) < 0:
             raise ValueError("latencies cannot be negative")
+        if self.buffer_allocation_mode not in {"fixed", "shared"}:
+            raise ValueError("buffer_allocation_mode must be 'fixed' or 'shared'")
+        if (not isinstance(self.shared_buffer_minimum_per_vc, int)
+                or isinstance(self.shared_buffer_minimum_per_vc, bool)
+                or self.shared_buffer_minimum_per_vc < 0
+                or self.shared_buffer_minimum_per_vc > self.input_buffer_depth):
+            raise ValueError("shared_buffer_minimum_per_vc must be an integer in [0, input_buffer_depth]")
+        if (self.buffer_allocation_mode == "shared"
+                and self.shared_buffer_minimum_per_vc * self.virtual_channels
+                > self.input_buffer_depth * self.virtual_channels):
+            raise ValueError("shared VC guarantees exceed the shared pool capacity")
 
 
 def _assert_credit_pipeline_invariants(
@@ -303,7 +316,26 @@ def simulate_vc_router(
                     vc = leases.get(lease_key)
                     if vc is None:
                         raise RuntimeError("body/tail flit has no downstream VC lease")
-                if occupancy[(edge, vc)] >= config.input_buffer_depth:
+                if config.buffer_allocation_mode == "fixed":
+                    has_capacity = occupancy[(edge, vc)] < config.input_buffer_depth
+                else:
+                    pool_capacity = config.input_buffer_depth * config.virtual_channels
+                    pool_used = sum(
+                        occupancy[(edge, pool_vc)]
+                        for pool_vc in range(config.virtual_channels)
+                    )
+                    free = pool_capacity - pool_used
+                    protected_for_others = sum(
+                        max(
+                            0,
+                            config.shared_buffer_minimum_per_vc
+                            - occupancy[(edge, other_vc)],
+                        )
+                        for other_vc in range(config.virtual_channels)
+                        if other_vc != vc
+                    )
+                    has_capacity = free > 0 and free - 1 >= protected_for_others
+                if not has_capacity:
                     credit_stalls += 1
                     continue
                 selected = (input_key, flit)
@@ -458,11 +490,24 @@ def simulate_vc_router(
         "max_input_buffer_occupancy": max_occupancy,
         "input_buffer_depth_per_vc": config.input_buffer_depth,
         "virtual_channels_per_directed_link": config.virtual_channels,
+        "buffer_allocation_mode": config.buffer_allocation_mode,
+        "shared_buffer_minimum_per_vc": (
+            config.shared_buffer_minimum_per_vc
+            if config.buffer_allocation_mode == "shared" else None
+        ),
+        "buffer_capacity_slots_per_directed_link": (
+            config.input_buffer_depth * config.virtual_channels
+        ),
         "output_grants": {f"{a}->{b}": n for (a, b), n in sorted(grants_by_output.items())},
         "config": {
             "link_latency_cycles": config.link_latency_cycles,
             "router_latency_cycles": config.router_latency_cycles,
             "credit_return_latency_cycles": config.credit_return_latency_cycles,
+            "buffer_allocation_mode": config.buffer_allocation_mode,
+            "shared_buffer_minimum_per_vc": config.shared_buffer_minimum_per_vc,
+            "buffer_capacity_slots_per_directed_link": (
+                config.input_buffer_depth * config.virtual_channels
+            ),
             "routing": "deterministic_shortest_path",
             "arbitration": "round_robin_per_directed_output",
             "endpoint_injection_queue": "unbounded",

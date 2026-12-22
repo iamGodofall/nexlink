@@ -203,3 +203,8 @@ workloads; endpoint injection remains unbounded. See
 ### Shared receiver-buffer pool with protected VC guarantees
 
 `nexlink_sim/shared_buffer_model.py` explores a shared physical-capacity abstraction with per-VC minimum guarantees. A new slot is admitted only if the grant leaves enough free capacity to satisfy every other VC's unmet minimum. This permits borrowing of otherwise unreserved capacity without consuming another VC's protected guarantee. Packet ownership remains exclusive per VC and TAIL releases only on receiver consumption. The model exhaustively checks total capacity, ownership, FIFO order and guarantee preservation. It is not yet integrated into the timed router and provides no measured throughput, SRAM area, timing, power or fairness advantage. See [shared buffer pool research](../docs/research/shared-buffer-pool.md).
+
+
+### Integrated fixed versus shared VC buffer allocation
+
+The integrated wormhole simulator supports `buffer_allocation_mode="fixed"` and `"shared"`. Both use the same aggregate per-directed-link slot budget (`input_buffer_depth * virtual_channels`). Shared mode admits a slot only when the grant preserves each other VC's unmet minimum guarantee. The reservation remains occupied through forward transit, receiver buffering and reverse-credit flight. Compare modes under identical workloads; this is a logical allocation experiment, not a physical SRAM banking or PPA model. See [integrated shared-buffer experiment](../docs/research/integrated-shared-buffer-experiment.md).

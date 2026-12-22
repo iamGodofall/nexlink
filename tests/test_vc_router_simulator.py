@@ -233,6 +233,70 @@ class IntegratedVCRouterTests(unittest.TestCase):
         )
         self.assertEqual(delayed["reverse_credit_events"], 4)
 
+    def test_shared_pool_borrows_idle_vc_capacity_at_equal_total_budget(self):
+        graph = Topology("shared-buffer-borrowing")
+        graph.add_edge("a", "b")
+        demand = (Demand("a", "b", 8),)
+        common = dict(
+            input_buffer_depth=2,
+            virtual_channels=2,
+            link_latency_cycles=3,
+            router_latency_cycles=0,
+            credit_return_latency_cycles=3,
+        )
+        fixed = simulate_vc_router(
+            graph, demand, VCRouterConfig(**common, buffer_allocation_mode="fixed")
+        )
+        shared = simulate_vc_router(
+            graph, demand, VCRouterConfig(
+                **common, buffer_allocation_mode="shared",
+                shared_buffer_minimum_per_vc=1,
+            )
+        )
+        self.assertEqual(
+            fixed["buffer_capacity_slots_per_directed_link"],
+            shared["buffer_capacity_slots_per_directed_link"],
+        )
+        self.assertEqual(fixed["buffer_capacity_slots_per_directed_link"], 4)
+        self.assertEqual(fixed["delivered_flits"], shared["delivered_flits"])
+        self.assertGreater(shared["max_input_buffer_occupancy"], 2)
+        self.assertLess(shared["credit_stalls"], fixed["credit_stalls"])
+        self.assertLess(
+            shared["packets"][0]["completion_cycle"],
+            fixed["packets"][0]["completion_cycle"],
+        )
+        self.assertEqual(shared["credits_reserved"], shared["credits_returned"])
+        self.assertEqual(shared["outstanding_credits"], 0)
+        self.assertEqual(shared["credit_pipeline_invariant"], "passed")
+
+    def test_shared_pool_protects_other_vc_minimum_capacity(self):
+        graph = Topology("shared-buffer-guarantee")
+        graph.add_edge("a", "b")
+        result = simulate_vc_router(
+            graph,
+            (Demand("a", "b", 8),),
+            VCRouterConfig(
+                input_buffer_depth=2,
+                virtual_channels=2,
+                link_latency_cycles=3,
+                router_latency_cycles=0,
+                credit_return_latency_cycles=3,
+                buffer_allocation_mode="shared",
+                shared_buffer_minimum_per_vc=1,
+            ),
+        )
+        self.assertEqual(result["buffer_capacity_slots_per_directed_link"], 4)
+        self.assertEqual(result["config"]["buffer_allocation_mode"], "shared")
+        self.assertEqual(result["config"]["shared_buffer_minimum_per_vc"], 1)
+
+    def test_invalid_buffer_allocation_mode_and_guarantee_are_rejected(self):
+        with self.assertRaises(ValueError):
+            VCRouterConfig(buffer_allocation_mode="unbounded")
+        with self.assertRaises(ValueError):
+            VCRouterConfig(input_buffer_depth=2, shared_buffer_minimum_per_vc=3)
+        with self.assertRaises(ValueError):
+            VCRouterConfig(shared_buffer_minimum_per_vc=-1)
+
     def test_negative_credit_return_latency_is_rejected(self):
         with self.assertRaises(ValueError):
             VCRouterConfig(1, 1, 0, 0, -1)
