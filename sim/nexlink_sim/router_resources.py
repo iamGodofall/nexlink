@@ -77,11 +77,12 @@ class VirtualChannelAllocator:
         """
         self._check_port(output_port)
         slots = self._owners[output_port]
-        for vc, current in enumerate(slots):
-            if current == owner:
-                return VCGrant(output_port, vc, owner)
-        if owner in slots:
-            raise RuntimeError("request already owns a VC on this output")
+        for port, existing_slots in self._owners.items():
+            for vc, current in enumerate(existing_slots):
+                if current == owner:
+                    if port != output_port:
+                        raise RuntimeError("request already owns a VC on another output")
+                    return VCGrant(output_port, vc, owner)
         start = self._vc_cursor[output_port]
         for offset in range(len(slots)):
             vc = (start + offset) % len(slots)
@@ -145,10 +146,14 @@ class VirtualChannelAllocator:
 
     def assert_invariants(self) -> None:
         """Raise if an owner appears more than once on one output."""
+        allocated: list[VCRequest] = []
         for port, slots in self._owners.items():
-            allocated = [owner for owner in slots if owner is not None]
-            if len(allocated) != len(set(allocated)):
+            current = [owner for owner in slots if owner is not None]
+            if len(current) != len(set(current)):
                 raise RuntimeError(f"duplicate VC ownership on output {port!r}")
+            allocated.extend(current)
+        if len(allocated) != len(set(allocated)):
+            raise RuntimeError("one input-VC packet request owns multiple output VCs")
 
 
 
@@ -183,6 +188,12 @@ class WormholeVCLeaseManager:
         if kind is FlitKind.HEAD:
             if active is not None:
                 raise RuntimeError("packet head arrived while its VC lease is active")
+            if any(
+                lease.owner.input_port == request.input_port
+                and lease.owner.input_vc == request.input_vc
+                for lease in self._leases.values()
+            ):
+                raise RuntimeError("input VC already has an active packet lease")
             grant = self.allocator.allocate(output_port, request)
             if grant is not None:
                 self._leases[key] = grant
