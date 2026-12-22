@@ -112,7 +112,8 @@ Only after reliable traces exist, test local predictors for short-horizon traffi
 `sim/nexlink_sim/physarum.py` implements a fixed-topology, single-source/single-sink conductance adaptation experiment. It iteratively solves a quasi-static pressure field with source pressure 1 and sink pressure 0, computes edge flow (Q_e = D_e |p_u-p_v|), and updates effective conductance:
 
 ```
-D_e(next) = clamp((1 - evaporation) * D_e + reinforcement * |Q_e|)
+D_e(next) = clamp((1 - evaporation) * D_e
+                  + reinforcement * |Q_e|^gamma), 0 < gamma < 1
 ```
 
-The final pressure field is recomputed after the last conductance update so reported flows and conductances describe the same state. This is a Physarum-inspired numerical model, not a biological simulation or a complete network-fabric algorithm. It does not model simultaneous traffic commodities, packet queues, link provisioning, topology growth, or VC safety. The regression suite tests a direct route against a longer alternative, line-network stability, disconnected terminals, and invalid parameters. No performance benefit has yet been established.
+The final pressure field is recomputed after the last conductance update so reported flows and conductances describe the same state. The original linear reinforcement rule caused runaway conductance growth and saturated the configured maximum; that failed experiment was retained as a model defect. The implementation now uses sublinear flow reinforcement (default gamma = 0.5), which produces finite equilibria in the tested direct-versus-detour case. This stabilizes that model but does not establish biological fidelity or global convergence. This is a Physarum-inspired numerical model, not a biological simulation or a complete network-fabric algorithm. It does not model simultaneous traffic commodities, packet queues, link provisioning, topology growth, or VC safety. The regression suite tests a direct route against a longer alternative, line-network stability, disconnected terminals, and invalid parameters. No performance benefit has yet been established.
