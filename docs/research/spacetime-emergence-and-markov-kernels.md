@@ -65,3 +65,15 @@ A positive result requires comparisons against conventional finite-state control
 - **Open physics direction:** whether and how spacetime and quantum mechanics emerge from deeper structures.
 - **Hoffman's proposal:** conscious realism and the identification of fundamental reality with interacting conscious agents.
 - **Not established:** that positive geometry proves conscious realism, that Markov dynamics imply consciousness, or that NEXLINK's Markov-kernel primitive has any physical interpretation beyond a stochastic controller.
+
+
+## 8. Constrained Markov policy polytopes
+
+The finite-kernel primitive now accepts an allowed-transition relation. Probabilities assigned to forbidden transitions are rejected, and deterministic policy enumeration chooses only permitted successors.
+
+If state i has k_i permitted successors, its policy row occupies a simplex of dimension k_i - 1. The full constrained policy space is their Cartesian product, with:
+
+- dimension: `sum_i (k_i - 1)`;
+- deterministic vertices: `product_i k_i`.
+
+This is a product-of-simplices face of the unrestricted Markov-kernel polytope. It can encode a controller's locally permitted actions. It does not by itself prove that the resulting multi-step system is safe: reachability, temporal invariants, resource ownership, deadlock and fairness require separate analysis.
