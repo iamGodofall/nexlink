@@ -69,6 +69,34 @@ class IntegratedVCRouterTests(unittest.TestCase):
         self.assertGreater(result["credit_stalls"], 0)
         self.assertEqual(result["credits_reserved"], result["credits_returned"])
 
+    def test_vc_is_not_reused_while_tail_waits_in_receiver_buffer(self):
+        graph = Topology("tail-hold")
+        graph.add_edge("a", "r")
+        graph.add_edge("b", "r")
+        graph.add_edge("r", "d")
+        result = simulate_vc_router(
+            graph,
+            (
+                Demand("b", "d", 6),
+                Demand("a", "d", 2),
+                Demand("a", "d", 1),
+            ),
+            VCRouterConfig(
+                input_buffer_depth=8,
+                virtual_channels=1,
+                link_latency_cycles=2,
+                router_latency_cycles=0,
+            ),
+        )
+        self.assertEqual(result["delivered_flits"], 9)
+        self.assertGreater(
+            result["vc_allocation_stalls"],
+            0,
+            "the second packet must wait while the first packet's tail still occupies its input VC",
+        )
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+        self.assertEqual(result["vc_ownership"], "all_released")
+
     def test_empty_workload(self):
         result = simulate_vc_router(ring(3), ())
         self.assertEqual(result["delivered_flits"], 0)
