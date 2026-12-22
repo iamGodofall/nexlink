@@ -1,6 +1,6 @@
 import unittest
 
-from nexlink_sim.deadlock import analyze_channel_dependencies
+from nexlink_sim.deadlock import analyze_channel_dependencies, analyze_shortest_path_routing
 from nexlink_sim.topology import ring
 
 
@@ -43,6 +43,23 @@ class ChannelDependencyTests(unittest.TestCase):
         graph = ring(4)
         with self.assertRaises(ValueError):
             analyze_channel_dependencies(graph, (("n0",),))
+
+
+    def test_all_pairs_analysis_covers_every_ordered_pair(self):
+        graph = ring(4)
+        result = analyze_shortest_path_routing(graph)
+        self.assertEqual(result["ordered_pairs"], 12)
+        self.assertEqual(result["route_count"], 12)
+        self.assertEqual(
+            result["analysis_scope"],
+            "one deterministic shortest path for every ordered source-destination pair",
+        )
+
+    def test_all_pairs_analysis_is_deterministic(self):
+        graph = ring(5)
+        first = analyze_shortest_path_routing(graph)
+        second = analyze_shortest_path_routing(graph)
+        self.assertEqual(first, second)
 
 
 if __name__ == "__main__":
