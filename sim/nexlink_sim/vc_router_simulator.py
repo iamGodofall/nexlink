@@ -102,7 +102,9 @@ def simulate_vc_router(
 ) -> dict[str, object]:
     """Run fixed-route wormhole packets through finite per-VC input buffers.
 
-    A packet acquires one downstream VC on HEAD and retains it through BODY.
+    Demands are injected at their packet-specific release_cycle. Packet latency
+    is measured from that release time. A packet acquires one downstream VC
+    on HEAD and retains it through BODY.
     The VC becomes reusable when TAIL arrives at the downstream input (not
     merely when TAIL is launched). SINGLE packets acquire/release atomically
     at arrival. A credit is reserved at launch and returned when the receiver
@@ -146,27 +148,27 @@ def simulate_vc_router(
     contenders_by_output: dict[tuple[str, str], set[tuple[str, str, int]]] = defaultdict(set)
     packet_first_arrival: dict[int, int] = {}
 
-    for packet_id, demand in enumerate(demands):
-        route = routes[packet_id]
-        if len(route) == 1:
-            packet_done[packet_id].extend([0] * demand.flits)
-            delivered += demand.flits
-            continue
-        for flit_index in range(demand.flits):
-            if demand.flits == 1:
-                kind = "single"
-            elif flit_index == 0:
-                kind = "head"
-            elif flit_index == demand.flits - 1:
-                kind = "tail"
-            else:
-                kind = "body"
-            # Give each packet an independent injection queue. A single shared
-            # LOCAL queue would impose artificial head-of-line blocking across
-            # unrelated output ports at the same endpoint.
-            queues[(demand.source, "LOCAL", packet_id)].append(
-                (packet_id, flit_index, kind, route, 0, next(serial), 0)
-            )
+    pending_packets = sorted((d.release_cycle, i) for i, d in enumerate(demands))
+    next_pending = 0
+
+    def inject_released_packets(now: int) -> None:
+        nonlocal next_pending, delivered
+        while next_pending < len(pending_packets) and pending_packets[next_pending][0] <= now:
+            _, packet_id = pending_packets[next_pending]
+            next_pending += 1
+            demand = demands[packet_id]
+            route = routes[packet_id]
+            if len(route) == 1:
+                packet_done[packet_id].extend([demand.release_cycle] * demand.flits)
+                delivered += demand.flits
+                continue
+            for flit_index in range(demand.flits):
+                kind = ("single" if demand.flits == 1 else
+                        "head" if flit_index == 0 else
+                        "tail" if flit_index == demand.flits - 1 else "body")
+                queues[(demand.source, "LOCAL", packet_id)].append(
+                    (packet_id, flit_index, kind, route, 0, next(serial), now)
+                )
 
     directed_outputs = tuple(sorted(
         (src, dst) for src in topology.nodes for dst in topology.adjacency[src]
@@ -200,6 +202,7 @@ def simulate_vc_router(
             max_reverse_credit_inflight, len(credit_events)
         )
 
+    inject_released_packets(cycle)
     check_credit_pipeline()
 
     while delivered < total_flits:
@@ -208,6 +211,8 @@ def simulate_vc_router(
                 f"VC-router simulation exceeded max_cycles={max_cycles}; "
                 "possible routing deadlock or insufficient horizon"
             )
+
+        inject_released_packets(cycle)
 
         # Reverse credits restore sender capacity only when their return event arrives.
         while credit_events and credit_events[0][0] <= cycle:
@@ -382,7 +387,8 @@ def simulate_vc_router(
             "route": list(routes[packet_id]),
             "first_flit_completion_cycle": min(finishes) if finishes else 0,
             "completion_cycle": max(finishes) if finishes else 0,
-            "latency_cycles": max(finishes) if finishes else 0,
+            "release_cycle": demand.release_cycle,
+            "latency_cycles": (max(finishes) - demand.release_cycle) if finishes else 0,
         })
 
     packet_latencies = sorted(p["latency_cycles"] for p in packets)
@@ -414,6 +420,9 @@ def simulate_vc_router(
         "time_unit": "cycle",
         "packet_count": len(packets),
         "offered_flits": total_flits,
+        "scheduled_injection": any(d.release_cycle != 0 for d in demands),
+        "first_release_cycle": min((d.release_cycle for d in demands), default=0),
+        "last_release_cycle": max((d.release_cycle for d in demands), default=0),
         "delivered_flits": delivered,
         "link_transmissions": link_transmissions,
         "vc_allocations": vc_allocations,

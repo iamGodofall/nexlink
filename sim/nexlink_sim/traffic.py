@@ -14,10 +14,13 @@ class Demand:
     source: str
     destination: str
     flits: int
+    release_cycle: int = 0
 
     def __post_init__(self) -> None:
         if self.flits <= 0:
             raise ValueError("flits must be positive")
+        if not isinstance(self.release_cycle, int) or isinstance(self.release_cycle, bool) or self.release_cycle < 0:
+            raise ValueError("release_cycle must be an integer >= 0")
 
 
 def all_to_all(nodes: tuple[str, ...], flits: int = 1) -> tuple[Demand, ...]:
@@ -58,3 +61,35 @@ def analyze_load(topology: Topology, demands: tuple[Demand, ...]) -> dict[str, o
         "maximum_edge_load_flits": busiest,
         "edge_load_flits": {f"{a}--{b}": value for (a, b), value in sorted(edge_load.items())},
     }
+
+
+def incast(sources: tuple[str, ...], destination: str, flits: int = 1,
+           release_cycle: int = 0) -> tuple[Demand, ...]:
+    """Generate a synchronized many-to-one packet burst."""
+    if not sources or len(set(sources)) != len(sources) or destination in sources:
+        raise ValueError("incast requires distinct sources different from destination")
+    return tuple(Demand(source, destination, flits, release_cycle) for source in sources)
+
+
+def periodic(flows: tuple[tuple[str, str], ...], *, flits_per_packet: int,
+             period_cycles: int, packets_per_flow: int,
+             start_cycle: int = 0) -> tuple[Demand, ...]:
+    """Generate phase-aligned periodic streams."""
+    if not flows or period_cycles < 1 or packets_per_flow < 1 or start_cycle < 0:
+        raise ValueError("invalid periodic traffic parameters")
+    return tuple(
+        Demand(source, destination, flits_per_packet, start_cycle + i * period_cycles)
+        for i in range(packets_per_flow) for source, destination in flows
+    )
+
+
+def burst(flows: tuple[tuple[str, str], ...], *, flits_per_packet: int,
+          packet_count: int, release_cycle: int = 0,
+          spacing_cycles: int = 0) -> tuple[Demand, ...]:
+    """Generate synchronized or regularly spaced packet trains."""
+    if not flows or packet_count < 1 or release_cycle < 0 or spacing_cycles < 0:
+        raise ValueError("invalid burst parameters")
+    return tuple(
+        Demand(source, destination, flits_per_packet, release_cycle + i * spacing_cycles)
+        for i in range(packet_count) for source, destination in flows
+    )

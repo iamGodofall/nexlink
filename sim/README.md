@@ -188,3 +188,13 @@ return. It also checks VC exclusivity, FIFO order and tail-release timing, with
 a negative-control fault injection. This remains a bounded abstract model,
 not a timed or multi-router hardware proof. See
 [the explicit credit-pipeline note](../docs/research/credit-pipeline-model.md).
+
+
+### Scheduled and burst traffic
+
+Demands support packet-specific `release_cycle` (default zero). Packet
+latencies are measured from each packet's release, while completion timestamps
+and experiment makespan remain absolute. Traffic helpers generate synchronized
+incast, phase-aligned periodic streams and burst trains. These are open-loop
+workloads; endpoint injection remains unbounded. See
+[scheduled traffic experiments](../docs/research/scheduled-traffic.md).
