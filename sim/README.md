@@ -161,3 +161,15 @@ buffer. Its negative-control mode injects early tail-arrival release and must
 produce an invariant counterexample. This is an exhaustive result for the
 explicit abstraction, not yet a refinement proof of the event-driven router.
 See [the single-VC wormhole model note](../docs/research/single-vc-wormhole-model.md).
+
+
+### Exhaustive multi-VC ownership and credit model
+
+`nexlink_sim/multi_vc_model.py` enumerates bounded states for multiple
+receiver VCs and competing packets. HEAD claims a free VC, BODY/TAIL remain
+pinned to it, receiver consumption returns a derived per-VC credit, and TAIL
+consumption releases ownership. Exhaustive invariants check buffer bounds,
+credit bounds, exclusive ownership, packet-to-VC consistency and FIFO order.
+A negative-control mode injects early tail release. This model has instantaneous
+local credit return and is not a timed multi-router proof. See
+[the multi-VC model note](../docs/research/multi-vc-credit-model.md).
