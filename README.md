@@ -11,7 +11,7 @@ The objective is not to reproduce a single vendor's implementation. It is to res
 ## Status
 
 - **Phase:** Architecture research and specification
-- **Implementation:** Topology/load model and deterministic packet-level store-and-forward simulator (early research model)
+- **Implementation:** Topology/load model, packet store-and-forward simulator, and flit-pipelined event simulator (early research models)
 - **Hardware:** No NEXLINK silicon or validated physical link exists yet
 - **Benchmarks:** No NEXLINK performance claims have been established
 
