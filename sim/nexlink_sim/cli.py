@@ -56,13 +56,26 @@ def main() -> None:
             workload,
             FlitSimulationConfig(args.link_latency, args.router_latency),
         )
-    else:
+    elif args.model == "finite-buffer":
         if args.link_rate != 1:
             parser.error("finite-buffer currently models exactly one flit per cycle per directed link")
         result = simulate_finite_buffers(
             graph,
             workload,
             BufferedSimulationConfig(args.buffer_depth, args.link_latency, args.router_latency),
+        )
+    else:
+        if args.link_rate != 1:
+            parser.error("vc-router currently models exactly one flit per cycle per directed link")
+        result = simulate_vc_router(
+            graph,
+            workload,
+            VCRouterConfig(
+                args.buffer_depth,
+                args.virtual_channels,
+                args.link_latency,
+                args.router_latency,
+            ),
         )
     if args.analyze_dependencies:
         result["channel_dependency_analysis"] = analyze_shortest_path_routing(graph)
