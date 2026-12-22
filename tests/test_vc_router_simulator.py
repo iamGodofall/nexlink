@@ -115,6 +115,7 @@ class IntegratedVCRouterTests(unittest.TestCase):
         fairness = result["output_fairness"]["r->d"]
         self.assertEqual(fairness["jains_index"], 1.0)
         self.assertEqual(sorted(fairness["input_grants"].values()), [4, 4])
+        self.assertEqual(fairness["contending_input_queue_count"], 2)
 
     def test_empty_workload(self):
         result = simulate_vc_router(ring(3), ())
