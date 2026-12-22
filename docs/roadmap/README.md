@@ -14,6 +14,17 @@ This roadmap is evidence-gated. A phase advances when its exit criteria are met,
 
 **Exit:** reviewed scope, measurable requirements, explicit non-goals.
 
+## Phase 0.5 — Customer value and competitive validation
+**Status:** In progress
+- [ ] Maintain a dated comparison of NVLink/NVSwitch, UALink, Ultra Ethernet, CXL, PCIe, UCIe, and optical interconnect options by layer and use case.
+- [ ] Interview prospective users in accelerator design, cloud/HPC operations, research, and system integration.
+- [ ] Identify one costly, repeated workload or operational problem with a budget owner.
+- [ ] Define a software-first pilot that can deliver value without NEXLINK silicon.
+- [ ] Establish measurable acceptance criteria and explicit kill/pivot thresholds.
+- [ ] Record standards licensing, patent, compliance, and access constraints before implementation.
+
+**Exit:** one validated customer problem, a named buyer/user profile, an agreed baseline, and a reproducible demonstration plan. If no compelling wedge is found, revise the product thesis before expanding protocol scope.
+
 ## Phase 1 — Workload and topology model
 - Define endpoint and workload models.
 - Implement deterministic topology representations.
@@ -66,6 +77,10 @@ This roadmap is evidence-gated. A phase advances when its exit criteria are met,
 - Build a contributor and partner ecosystem.
 
 **Exit:** justified product requirements and a funded, manufacturable development plan.
+
+## Strategic gate
+
+Do not treat custom protocol or silicon as the default destination. First test whether workload-aware analysis, interoperability tooling, collective/runtime integration, or independent validation solves a real problem better than existing tools. Advance to new protocol/RTL only when a measurable gap survives competitive analysis and customer validation. See [the competitive thesis](../strategy/competitive-thesis.md).
 
 ## Resource discipline
 
