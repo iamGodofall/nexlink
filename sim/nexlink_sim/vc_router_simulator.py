@@ -204,6 +204,16 @@ def simulate_vc_router(
     directed_outputs = tuple(sorted(
         (src, dst) for src in topology.nodes for dst in topology.adjacency[src]
     ))
+    incoming_edges_by_router = {
+        node: tuple(sorted((neighbor, node) for neighbor in topology.nodes
+                           if node in topology.adjacency[neighbor]))
+        for node in topology.nodes
+    }
+    incoming_edge_index = {
+        (node, edge): index
+        for node, edges in incoming_edges_by_router.items()
+        for index, edge in enumerate(edges)
+    }
     credit_pipeline_invariant_checks = 0
 
     def check_credit_pipeline() -> None:
@@ -322,13 +332,12 @@ def simulate_vc_router(
                 if input_key[1] != "LOCAL":
                     incoming_edge = (input_key[1], input_key[0])
                     if config.buffer_allocation_mode == "fixed":
-                        read_bank_count = config.virtual_channels
+                        read_bank = incoming_edge_index[(src, incoming_edge)] * config.virtual_channels + input_key[2]
                     elif config.buffer_allocation_mode == "shared":
-                        read_bank_count = 1
+                        read_bank = 0
                     else:
-                        read_bank_count = config.buffer_bank_count
-                    read_bank = input_key[2] % read_bank_count
-                    read_key = (incoming_edge, read_bank)
+                        read_bank = (incoming_edge_index[(src, incoming_edge)] * config.virtual_channels + input_key[2]) % config.buffer_bank_count
+                    read_key = (src, read_bank)
                     if bank_reads_this_cycle[read_key] >= config.buffer_bank_read_ports:
                         bank_read_stalls += 1
                         continue
@@ -385,13 +394,12 @@ def simulate_vc_router(
             if input_key[1] != "LOCAL":
                 incoming_edge = (input_key[1], input_key[0])
                 if config.buffer_allocation_mode == "fixed":
-                    read_bank_count = config.virtual_channels
+                    read_bank = incoming_edge_index[(input_key[0], incoming_edge)] * config.virtual_channels + input_key[2]
                 elif config.buffer_allocation_mode == "shared":
-                    read_bank_count = 1
+                    read_bank = 0
                 else:
-                    read_bank_count = config.buffer_bank_count
-                read_bank = input_key[2] % read_bank_count
-                bank_reads_this_cycle[(incoming_edge, read_bank)] += 1
+                    read_bank = (incoming_edge_index[(input_key[0], incoming_edge)] * config.virtual_channels + input_key[2]) % config.buffer_bank_count
+                bank_reads_this_cycle[(input_key[0], read_bank)] += 1
                 bank_reads += 1
 
             # Returning the credit of the input VC as this router consumes it.
@@ -526,6 +534,7 @@ def simulate_vc_router(
         "bank_read_stalls": bank_read_stalls,
         "bank_reads": bank_reads,
         "buffer_bank_read_ports": config.buffer_bank_read_ports,
+        "bank_read_mapping": "router_wide_incoming_edge_and_vc_interleaving",
         "credits_reserved": credits_reserved,
         "credits_returned": credits_returned,
         "outstanding_credits": outstanding,
@@ -575,6 +584,7 @@ def simulate_vc_router(
             "shared_buffer_minimum_per_vc": config.shared_buffer_minimum_per_vc,
             "buffer_bank_count": config.buffer_bank_count,
             "buffer_bank_read_ports": config.buffer_bank_read_ports,
+            "bank_read_mapping": "router_wide_incoming_edge_and_vc_interleaving",
             "buffer_capacity_slots_per_directed_link": (
                 config.input_buffer_depth * config.virtual_channels
             ),

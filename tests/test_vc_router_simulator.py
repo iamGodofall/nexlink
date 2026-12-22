@@ -360,38 +360,20 @@ class IntegratedVCRouterTests(unittest.TestCase):
     def test_bank_read_ports_expose_shared_bank_contention(self):
         graph = Topology("bank-read-contention")
         graph.add_edge("a", "b")
+        graph.add_edge("c", "b")
         graph.add_edge("b", "x")
         graph.add_edge("b", "y")
-        demands = (
-            Demand("a", "x", 8),
-            Demand("a", "y", 8),
-        )
-        common = dict(
-            input_buffer_depth=4,
-            virtual_channels=2,
-            link_latency_cycles=1,
-            router_latency_cycles=0,
-            credit_return_latency_cycles=1,
-            buffer_bank_read_ports=1,
-        )
-        fixed = simulate_vc_router(
-            graph, demands,
-            VCRouterConfig(**common, buffer_allocation_mode="fixed"),
-        )
-        one_bank = simulate_vc_router(
-            graph, demands,
-            VCRouterConfig(
-                **common, buffer_allocation_mode="banked",
-                buffer_bank_count=1, shared_buffer_minimum_per_vc=1,
-            ),
-        )
-        two_banks = simulate_vc_router(
-            graph, demands,
-            VCRouterConfig(
-                **common, buffer_allocation_mode="banked",
-                buffer_bank_count=2, shared_buffer_minimum_per_vc=1,
-            ),
-        )
+        demands = (Demand("a", "x", 8), Demand("c", "y", 8))
+        common = dict(input_buffer_depth=4, virtual_channels=2,
+                      link_latency_cycles=2, router_latency_cycles=0,
+                      credit_return_latency_cycles=2, buffer_bank_read_ports=1)
+        fixed = simulate_vc_router(graph, demands, VCRouterConfig(**common, buffer_allocation_mode="fixed"))
+        one_bank = simulate_vc_router(graph, demands, VCRouterConfig(
+            **common, buffer_allocation_mode="banked", buffer_bank_count=1,
+            shared_buffer_minimum_per_vc=1))
+        two_banks = simulate_vc_router(graph, demands, VCRouterConfig(
+            **common, buffer_allocation_mode="banked", buffer_bank_count=2,
+            shared_buffer_minimum_per_vc=1))
         self.assertGreater(one_bank["bank_read_stalls"], 0)
         self.assertEqual(two_banks["bank_read_stalls"], 0)
         self.assertEqual(fixed["bank_read_stalls"], 0)
