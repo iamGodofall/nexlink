@@ -1,0 +1,281 @@
+"""Integrated finite-buffer virtual-channel wormhole router model.
+
+Research model: fixed deterministic shortest paths, per-directed-link VC pools,
+per-VC downstream credits, packet head/body/tail leases, one-flit/cycle output
+service, and round-robin input-VC arbitration per output. This is not RTL and
+does not model a pipelined allocator/crossbar, physical link errors, or clocks.
+"""
+from __future__ import annotations
+
+from collections import defaultdict, deque
+from dataclasses import dataclass
+from heapq import heappop, heappush
+from itertools import count
+
+from .topology import Topology
+from .traffic import Demand
+
+
+@dataclass(frozen=True)
+class VCRouterConfig:
+    input_buffer_depth: int = 4
+    virtual_channels: int = 2
+    link_latency_cycles: int = 1
+    router_latency_cycles: int = 1
+
+    def __post_init__(self) -> None:
+        if self.input_buffer_depth < 1 or self.virtual_channels < 1:
+            raise ValueError("buffer depth and virtual_channels must be positive")
+        if self.link_latency_cycles < 0 or self.router_latency_cycles < 0:
+            raise ValueError("latencies cannot be negative")
+
+
+def simulate_vc_router(
+    topology: Topology,
+    demands: tuple[Demand, ...],
+    config: VCRouterConfig = VCRouterConfig(),
+    max_cycles: int = 1_000_000,
+) -> dict[str, object]:
+    """Run fixed-route wormhole packets through finite per-VC input buffers.
+
+    A packet acquires one downstream VC on HEAD and retains it through BODY.
+    The VC becomes reusable when TAIL arrives at the downstream input (not
+    merely when TAIL is launched). SINGLE packets acquire/release atomically
+    at arrival. A credit is reserved at launch and returned when the receiver
+    forwards or consumes the flit. Arbitration is round-robin per directed
+    output across eligible input queues.
+    """
+    if max_cycles < 1:
+        raise ValueError("max_cycles must be positive")
+
+    # Flit tuple: packet, index, kind, route, hop, sequence, ready_cycle.
+    queues: dict[tuple[str, str, int], deque] = defaultdict(deque)
+    routes = [topology.shortest_path(d.source, d.destination) for d in demands]
+    events: list[tuple[int, int, tuple[str, str], int, tuple]] = []
+    serial = count()
+    packet_done: dict[int, list[int]] = defaultdict(list)
+    packet_flit_count = [d.flits for d in demands]
+    total_flits = sum(packet_flit_count)
+    delivered = 0
+    cycle = 0
+
+    # Credits are per downstream input VC, addressed by directed edge + VC.
+    occupancy: dict[tuple[tuple[str, str], int], int] = defaultdict(int)
+    # Exclusive downstream VC ownership until the packet tail reaches receiver.
+    owners: dict[tuple[tuple[str, str], int], int] = {}
+    leases: dict[tuple[int, tuple[str, str]], int] = {}
+    # Last winning input queue per directed output for round-robin arbitration.
+    rr_last: dict[tuple[str, str], tuple[str, str, int] | None] = defaultdict(lambda: None)
+
+    vc_allocations = 0
+    vc_allocation_stalls = 0
+    credit_stalls = 0
+    link_transmissions = 0
+    credits_reserved = 0
+    credits_returned = 0
+    max_occupancy = 0
+    grants_by_output: dict[tuple[str, str], int] = defaultdict(int)
+    packet_first_arrival: dict[int, int] = {}
+
+    for packet_id, demand in enumerate(demands):
+        route = routes[packet_id]
+        if len(route) == 1:
+            packet_done[packet_id].extend([0] * demand.flits)
+            delivered += demand.flits
+            continue
+        for flit_index in range(demand.flits):
+            if demand.flits == 1:
+                kind = "single"
+            elif flit_index == 0:
+                kind = "head"
+            elif flit_index == demand.flits - 1:
+                kind = "tail"
+            else:
+                kind = "body"
+            queues[(demand.source, "LOCAL", 0)].append(
+                (packet_id, flit_index, kind, route, 0, next(serial), 0)
+            )
+
+    directed_outputs = tuple(sorted(
+        (src, dst) for src in topology.nodes for dst in topology.adjacency[src]
+    ))
+
+    while delivered < total_flits:
+        if cycle >= max_cycles:
+            raise RuntimeError(
+                f"VC-router simulation exceeded max_cycles={max_cycles}; "
+                "possible routing deadlock or insufficient horizon"
+            )
+
+        # Complete link traversals. Tail arrival returns ownership to the VC pool.
+        while events and events[0][0] <= cycle:
+            _, _, edge, vc, flit = heappop(events)
+            packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
+            destination = edge[1]
+            if hop == len(route) - 2:
+                delivered += 1
+                packet_done[packet_id].append(cycle)
+                packet_first_arrival.setdefault(packet_id, cycle)
+                occupancy[(edge, vc)] -= 1
+                credits_returned += 1
+            else:
+                input_key = (destination, edge[0], vc)
+                queues[input_key].append(
+                    (packet_id, flit_index, kind, route, hop + 1,
+                     sequence_id, cycle + config.router_latency_cycles)
+                )
+            if kind in ("tail", "single"):
+                owner_key = (edge, vc)
+                if owners.get(owner_key) != packet_id:
+                    raise RuntimeError("VC ownership mismatch at packet-tail arrival")
+                del owners[owner_key]
+                del leases[(packet_id, edge)]
+
+        # Each directed output gets at most one flit traversal per cycle.
+        for edge in directed_outputs:
+            src, dst = edge
+            candidates: list[tuple[tuple[str, str, int], tuple]] = []
+            for input_key, queue in queues.items():
+                if not queue or input_key[0] != src:
+                    continue
+                flit = queue[0]
+                packet_id, _, kind, route, hop, _, ready = flit
+                if ready <= cycle and route[hop] == src and route[hop + 1] == dst:
+                    candidates.append((input_key, flit))
+            if not candidates:
+                continue
+
+            # Round-robin among currently eligible input virtual channels.
+            candidates.sort(key=lambda item: item[0])
+            last = rr_last[edge]
+            start = 0
+            if last is not None:
+                for index, (key, _) in enumerate(candidates):
+                    if key == last:
+                        start = (index + 1) % len(candidates)
+                        break
+                else:
+                    start = next(
+                        (i for i, (key, _) in enumerate(candidates) if key > last),
+                        0,
+                    )
+            ordered = candidates[start:] + candidates[:start]
+
+            selected = None
+            selected_vc = None
+            for input_key, flit in ordered:
+                packet_id, _, kind, route, hop, _, _ = flit
+                lease_key = (packet_id, edge)
+                if kind in ("head", "single"):
+                    vc = leases.get(lease_key)
+                    if vc is None:
+                        vc = next(
+                            (candidate for candidate in range(config.virtual_channels)
+                             if (edge, candidate) not in owners),
+                            None,
+                        )
+                        if vc is None:
+                            vc_allocation_stalls += 1
+                            continue
+                        owners[(edge, vc)] = packet_id
+                        leases[lease_key] = vc
+                        vc_allocations += 1
+                else:
+                    vc = leases.get(lease_key)
+                    if vc is None:
+                        raise RuntimeError("body/tail flit has no downstream VC lease")
+                if occupancy[(edge, vc)] >= config.input_buffer_depth:
+                    credit_stalls += 1
+                    continue
+                selected = (input_key, flit)
+                selected_vc = vc
+                break
+
+            if selected is None or selected_vc is None:
+                continue
+
+            input_key, flit = selected
+            packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
+            queues[input_key].popleft()
+
+            # Returning the credit of the input VC as this router consumes it.
+            if input_key[1] != "LOCAL":
+                incoming_edge = (input_key[1], input_key[0])
+                credit_key = (incoming_edge, input_key[2])
+                if occupancy[credit_key] <= 0:
+                    raise RuntimeError("input credit underflow")
+                occupancy[credit_key] -= 1
+                credits_returned += 1
+
+            occupancy[(edge, selected_vc)] += 1
+            credits_reserved += 1
+            max_occupancy = max(max_occupancy, occupancy[(edge, selected_vc)])
+            if not 0 <= occupancy[(edge, selected_vc)] <= config.input_buffer_depth:
+                raise RuntimeError("downstream VC buffer bound violated")
+
+            rr_last[edge] = input_key
+            grants_by_output[edge] += 1
+            link_transmissions += 1
+            arrival_cycle = cycle + 1 + config.link_latency_cycles
+            heappush(
+                events,
+                (arrival_cycle, next(serial), edge, selected_vc, flit),
+            )
+        cycle += 1
+
+    outstanding = sum(occupancy.values())
+    if credits_reserved != credits_returned or outstanding != 0:
+        raise RuntimeError(
+            "credit conservation failed: "
+            f"reserved={credits_reserved}, returned={credits_returned}, "
+            f"outstanding={outstanding}"
+        )
+    if owners or leases:
+        raise RuntimeError("VC ownership leaked after all packets completed")
+
+    packets = []
+    for packet_id, demand in enumerate(demands):
+        finishes = packet_done[packet_id]
+        packets.append({
+            "packet_id": packet_id,
+            "source": demand.source,
+            "destination": demand.destination,
+            "flits": demand.flits,
+            "route": list(routes[packet_id]),
+            "first_flit_completion_cycle": min(finishes) if finishes else 0,
+            "completion_cycle": max(finishes) if finishes else 0,
+            "latency_cycles": max(finishes) if finishes else 0,
+        })
+
+    return {
+        "model": "integrated_vc_wormhole_router",
+        "time_unit": "cycle",
+        "packet_count": len(packets),
+        "offered_flits": total_flits,
+        "delivered_flits": delivered,
+        "link_transmissions": link_transmissions,
+        "vc_allocations": vc_allocations,
+        "vc_allocation_stalls": vc_allocation_stalls,
+        "credit_stalls": credit_stalls,
+        "credits_reserved": credits_reserved,
+        "credits_returned": credits_returned,
+        "outstanding_credits": outstanding,
+        "credit_conservation": "passed",
+        "vc_ownership": "all_released",
+        "makespan_cycles": max((p["completion_cycle"] for p in packets), default=0),
+        "average_packet_latency_cycles": (
+            sum(p["latency_cycles"] for p in packets) / len(packets) if packets else 0.0
+        ),
+        "max_input_buffer_occupancy": max_occupancy,
+        "input_buffer_depth_per_vc": config.input_buffer_depth,
+        "virtual_channels_per_directed_link": config.virtual_channels,
+        "output_grants": {f"{a}->{b}": n for (a, b), n in sorted(grants_by_output.items())},
+        "config": {
+            "link_latency_cycles": config.link_latency_cycles,
+            "router_latency_cycles": config.router_latency_cycles,
+            "routing": "deterministic_shortest_path",
+            "arbitration": "round_robin_per_directed_output",
+            "endpoint_injection_queue": "unbounded",
+        },
+        "packets": packets,
+    }
