@@ -8,7 +8,8 @@ integrated by a later router model.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Hashable, Iterable
+from enum import Enum
+from typing import Iterable
 
 
 @dataclass(frozen=True, order=True)
@@ -148,3 +149,76 @@ class VirtualChannelAllocator:
             allocated = [owner for owner in slots if owner is not None]
             if len(allocated) != len(set(allocated)):
                 raise RuntimeError(f"duplicate VC ownership on output {port!r}")
+
+
+
+class FlitKind(str, Enum):
+    """Packet position carried by a flit in a wormhole flow."""
+
+    HEAD = "head"
+    BODY = "body"
+    TAIL = "tail"
+    SINGLE = "single"
+
+
+class WormholeVCLeaseManager:
+    """Bind downstream VC lifetime to packet head/body/tail progression.
+
+    HEAD acquires a VC, BODY requires and retains that exact lease, TAIL
+    releases it, and SINGLE acquires/releases within one forwarding event.
+    This validates packet-level ownership sequencing; it does not model
+    flit timing, crossbar grants, or link credits.
+    """
+
+    def __init__(self, allocator: VirtualChannelAllocator) -> None:
+        self.allocator = allocator
+        self._leases: dict[tuple[str, int], VCGrant] = {}
+
+    def forward_flit(
+        self, output_port: str, request: VCRequest, kind: FlitKind
+    ) -> VCGrant | None:
+        key = (output_port, request.packet_id)
+        active = self._leases.get(key)
+
+        if kind is FlitKind.HEAD:
+            if active is not None:
+                raise RuntimeError("packet head arrived while its VC lease is active")
+            grant = self.allocator.allocate(output_port, request)
+            if grant is not None:
+                self._leases[key] = grant
+            return grant
+
+        if kind is FlitKind.SINGLE:
+            if active is not None:
+                raise RuntimeError("single-flit packet already has an active lease")
+            grant = self.allocator.allocate(output_port, request)
+            if grant is not None:
+                self.allocator.release(grant)
+            return grant
+
+        if active is None or active.owner != request:
+            raise RuntimeError("body/tail flit has no matching packet VC lease")
+
+        if kind is FlitKind.BODY:
+            return active
+
+        if kind is FlitKind.TAIL:
+            self.allocator.release(active)
+            del self._leases[key]
+            return active
+
+        raise ValueError(f"unsupported flit kind: {kind!r}")
+
+    def active_leases(self) -> tuple[VCGrant, ...]:
+        return tuple(
+            self._leases[key]
+            for key in sorted(self._leases)
+        )
+
+    def assert_invariants(self) -> None:
+        self.allocator.assert_invariants()
+        for (port, packet_id), grant in self._leases.items():
+            if grant.output_port != port or grant.owner.packet_id != packet_id:
+                raise RuntimeError("wormhole lease index does not match its grant")
+            if self.allocator.owner(port, grant.output_vc) != grant.owner:
+                raise RuntimeError("wormhole lease is not backed by allocator ownership")
