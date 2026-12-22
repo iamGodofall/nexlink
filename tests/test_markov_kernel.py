@@ -33,6 +33,57 @@ class FiniteMarkovKernelTests(unittest.TestCase):
                 n ** n,
             )
 
+
+    def test_constrained_policy_polytope_dimension_and_vertices(self):
+        allowed = {
+            "idle": ("idle", "busy"),
+            "busy": ("busy",),
+            "blocked": ("idle", "blocked", "busy"),
+        }
+        vertices = list(FiniteMarkovKernel.deterministic_vertices(
+            ("idle", "busy", "blocked"),
+            allowed_transitions=allowed,
+        ))
+        self.assertEqual(len(vertices), 2 * 1 * 3)
+        self.assertTrue(all(
+            kernel.deterministic_vertex_count == 6
+            and kernel.policy_dimension == 3
+            for kernel in vertices
+        ))
+        for kernel in vertices:
+            for state, targets in allowed.items():
+                for target in kernel.states:
+                    if target not in targets:
+                        self.assertEqual(kernel.rows[state][target], 0)
+
+    def test_rejects_probability_on_forbidden_transition(self):
+        with self.assertRaises(ValueError):
+            FiniteMarkovKernel(
+                ("safe", "unsafe"),
+                {
+                    "safe": {"safe": Fraction(1, 2), "unsafe": Fraction(1, 2)},
+                    "unsafe": {"safe": 0, "unsafe": 1},
+                },
+                allowed_transitions={
+                    "safe": ("safe",),
+                    "unsafe": ("unsafe",),
+                },
+            )
+
+    def test_rejects_unknown_allowed_target(self):
+        with self.assertRaises(ValueError):
+            list(FiniteMarkovKernel.deterministic_vertices(
+                ("a", "b"),
+                allowed_transitions={"a": ("a", "missing"), "b": ("b",)},
+            ))
+
+    def test_rejects_empty_allowed_target_set(self):
+        with self.assertRaises(ValueError):
+            list(FiniteMarkovKernel.deterministic_vertices(
+                ("a", "b"),
+                allowed_transitions={"a": (), "b": ("b",)},
+            ))
+
     def test_rejects_non_stochastic_rows(self):
         with self.assertRaises(ValueError):
             FiniteMarkovKernel(("a", "b"), {
