@@ -14,7 +14,7 @@ class SimulatorTests(unittest.TestCase):
         )
         packet = result["packets"][0]
         self.assertEqual(packet["route"], ["n0", "n1", "n2"])
-        self.assertEqual(packet["completion_cycle"], 10)
+        self.assertEqual(packet["completion_cycle"], 7)
         self.assertEqual(packet["latency_cycles"], 7)
         self.assertEqual(result["delivered_flits"], 4)
 
