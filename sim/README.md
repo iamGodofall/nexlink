@@ -32,7 +32,7 @@ PYTHONPATH=sim python -m unittest discover -s tests -v
 # Packet store-and-forward
 PYTHONPATH=sim python -m nexlink_sim.cli --model store-forward --topology ring --nodes 4 --traffic all-to-all --flits 4
 
- # Flit pipeline: one flit/cycle/directed link
+# Flit pipeline: one flit/cycle/directed link
 PYTHONPATH=sim python -m nexlink_sim.cli --model flit-pipeline --topology mesh --nodes 3 --traffic permutation --flits 8 --link-latency 2 --router-latency 1 --analyze-dependencies
 ```
 
@@ -40,7 +40,7 @@ The CLI emits JSON result bundles. Retain the exact command, source revision, mo
 
 ## Current limitations
 
-Neither model currently includes finite input/output buffers, switch crossbar arbitration, virtual channels, credit-based flow control, adaptive routing, congestion feedback, deadlock analysis, retries, packet loss, link errors, clock-domain crossings, PHY overhead, power, area, or thermal effects. The flit model assumes one flit per cycle on every directed link and has no backpressure. Neither model is hardware evidence.
+Neither traffic simulator currently includes finite input/output buffers, switch crossbar arbitration, virtual channels, credit-based flow control, adaptive routing, congestion feedback, retries, packet loss, link errors, clock-domain crossings, PHY overhead, power, area, or thermal effects. The separate channel-dependency analyzer flags cycles in supplied route sets; it does not prove implementation-level deadlock freedom. The flit model assumes one flit per cycle on every directed link and has no backpressure. Neither model is hardware evidence.
 
 ## Research sequence
 
