@@ -17,6 +17,10 @@ NEXLINK does not assume that another proprietary interconnect is what the market
 
 NEXLINK is an ambitious research programme. The repository distinguishes proposals, hypotheses, simulations, synthesized results, and measured hardware results.
 
+## Mission
+
+**Displace NVLink. Out-engineer the incumbent. Prove every advantage.** NEXLINK is committed to the full system challenge, not just a link-speed contest. The mission and evidence gates are defined in [the competitive thesis](docs/strategy/competitive-thesis.md).
+
 ## Why NEXLINK should exist
 
 NEXLINK's initial competitive thesis is an independent fabric-intelligence and reference platform: model workloads and topologies, explain bottlenecks, compare heterogeneous fabric choices, and produce reproducible evidence. A new wire protocol or custom silicon is a possible long-term outcome—not a prerequisite or an unproven marketing claim. See [the competitive thesis and falsification plan](docs/strategy/competitive-thesis.md).
