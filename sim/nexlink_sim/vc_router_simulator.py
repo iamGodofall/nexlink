@@ -256,6 +256,9 @@ def simulate_vc_router(
                 raise RuntimeError("router-wide credit return missing slot token")
             if config.credit_return_latency_cycles == 0:
                 router_wide_ledgers[edge[1]].acknowledge_credit(token)
+                occupancy[key] -= 1
+                credits_returned += 1
+                return
             else:
                 heappush(credit_events, (cycle + config.credit_return_latency_cycles, next(serial), edge, vc, token))
                 reverse_credit_events += 1
@@ -292,8 +295,7 @@ def simulate_vc_router(
                 if len(token_data) != 1:
                     raise RuntimeError("router-wide reverse credit missing slot token")
                 router_wide_ledgers[edge[1]].acknowledge_credit(token_data[0])
-            else:
-                occupancy[(edge, vc)] -= 1
+            occupancy[(edge, vc)] -= 1
             credits_returned += 1
             check_credit_pipeline()
 
@@ -548,7 +550,12 @@ def simulate_vc_router(
         if cycle >= max_cycles:
             raise RuntimeError("VC-router simulation exceeded max_cycles while draining credits")
         while credit_events and credit_events[0][0] <= cycle:
-            _, _, edge, vc = heappop(credit_events)
+            credit_event = heappop(credit_events)
+            _, _, edge, vc, *token_data = credit_event
+            if config.buffer_allocation_mode == "router_wide":
+                if len(token_data) != 1:
+                    raise RuntimeError("router-wide reverse credit missing slot token")
+                router_wide_ledgers[edge[1]].acknowledge_credit(token_data[0])
             occupancy[(edge, vc)] -= 1
             credits_returned += 1
             check_credit_pipeline()
