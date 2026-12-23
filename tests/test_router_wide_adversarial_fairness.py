@@ -46,6 +46,17 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                 router_wide_bank_mapping=mapping,
             )
 
+        # Challenge round-robin with oldest-ready-first while keeping every
+        # buffer, bank, link and traffic parameter identical.
+        for allocation_name, base_config in list(configurations.items()):
+            if allocation_name == "router_wide:dynamic":
+                configurations["router_wide:dynamic:oldest_ready"] = VCRouterConfig(
+                    **{
+                        **base_config.__dict__,
+                        "arbitration_policy": "oldest_ready",
+                    }
+                )
+
         for name, config in configurations.items():
             with self.subTest(policy=name):
                 result = simulate_vc_router(graph, demands, config)
@@ -104,6 +115,8 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                     "max_intergrant_gap_cycles": fairness["max_intergrant_gap_cycles"],
                     "max_consecutive_eligible_wait_cycles": fairness["max_consecutive_eligible_wait_cycles"],
                     "eligible_wait_by_input": fairness["max_eligible_wait_by_input"],
+                    "service_outcomes_by_input": fairness["service_outcome_cycles_by_input"],
+                    "arbitration_policy": result["config"]["arbitration"],
                     "credit_stalls": result["credit_stalls"],
                     "bank_read_stalls": result["bank_read_stalls"],
                     "bank_write_stalls": result["bank_write_stalls"],

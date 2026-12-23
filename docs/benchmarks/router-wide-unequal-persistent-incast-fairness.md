@@ -60,3 +60,19 @@ performance. The next step is to track continuously eligible-but-unserved
 contenders explicitly, distinguish arbitration blocking from bank/credit
 resource blocking, and derive or falsify a service-gap bound under adversarial
 arrival schedules.
+
+## Arbitration challenger: oldest-ready-first
+
+The integrated router now supports an experimental `oldest_ready` policy in
+addition to the round-robin baseline. It orders currently ready input queues by
+the cycle at which their head flit became ready; ties retain the order that
+round-robin would have selected. Resource checks remain in the arbitration
+scan, so a blocked older contender does not prevent a younger feasible
+contender from using the output.
+
+The adversarial unequal-incast regression runs this challenger against the
+same router-wide dynamic-bank workload and checks delivery, packet order,
+credit/slot conservation, per-flow grant totals and service-outcome accounting.
+This is an experiment, not a claim that age-based arbitration is superior.
+The current age is head-flit ready time, not packet age or accumulated service
+debt. Starvation freedom under arbitrary traffic is not established.

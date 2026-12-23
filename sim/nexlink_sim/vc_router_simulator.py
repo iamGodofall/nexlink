@@ -32,6 +32,7 @@ class VCRouterConfig:
     router_wide_bank_mapping: str = "dynamic"
     buffer_bank_read_ports: int = 1
     buffer_bank_write_ports: int = 1
+    arbitration_policy: str = "round_robin"
 
     def __post_init__(self) -> None:
         if self.input_buffer_depth < 1 or self.virtual_channels < 1:
@@ -39,6 +40,8 @@ class VCRouterConfig:
         if min(self.link_latency_cycles, self.router_latency_cycles,
                self.credit_return_latency_cycles) < 0:
             raise ValueError("latencies cannot be negative")
+        if self.arbitration_policy not in {"round_robin", "oldest_ready"}:
+            raise ValueError("arbitration_policy must be round_robin or oldest_ready")
         if self.buffer_allocation_mode not in {"fixed", "shared", "banked", "router_wide"}:
             raise ValueError("buffer_allocation_mode must be fixed, shared, banked, or router_wide")
         if self.buffer_allocation_mode == "banked" and (
@@ -438,7 +441,14 @@ def simulate_vc_router(
                         (i for i, (key, _) in enumerate(candidates) if key > last),
                         0,
                     )
-            ordered = candidates[start:] + candidates[:start]
+            round_robin_order = candidates[start:] + candidates[:start]
+            if config.arbitration_policy == "oldest_ready":
+                # Stable sorting preserves the RR order for equal ready times.
+                # Resource feasibility is still checked in this priority order;
+                # an older candidate blocked by a resource does not block others.
+                ordered = sorted(round_robin_order, key=lambda item: item[1][6])
+            else:
+                ordered = round_robin_order
 
             selected = None
             selected_vc = None
@@ -830,7 +840,7 @@ def simulate_vc_router(
                 config.input_buffer_depth * config.virtual_channels
             ),
             "routing": "deterministic_shortest_path",
-            "arbitration": "round_robin_per_directed_output",
+            "arbitration": config.arbitration_policy,
             "endpoint_injection_queue": "unbounded",
         },
         "packets": packets,
