@@ -56,6 +56,12 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                         "arbitration_policy": "oldest_ready",
                     }
                 )
+                configurations["router_wide:dynamic:longest_wait"] = VCRouterConfig(
+                    **{
+                        **base_config.__dict__,
+                        "arbitration_policy": "longest_wait",
+                    }
+                )
 
         policy_metrics = {}
         for name, config in configurations.items():

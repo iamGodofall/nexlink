@@ -102,3 +102,21 @@ objective under unequal backlogs and resource interactions.
 The regression now preserves this counterexample. Oldest-ready remains
 available for research, but round-robin remains the baseline. This is one
 deterministic workload, not a universal ranking of schedulers.
+
+## Arbitration challenger: longest eligible wait
+
+A second challenger, `longest_wait`, orders currently ready contenders by
+their consecutive eligible-but-unserved streak. Ties retain the round-robin
+order. The streak includes cycles in which a contender is ready but blocked
+by bank-read capacity, downstream VC ownership, or downstream buffer/credit
+capacity. The scheduler still checks each contender's resources in priority
+order and continues scanning after a blocked contender; it never reserves an
+output grant for a resource-infeasible candidate.
+
+This policy differs from oldest-ready: it measures observed service deprivation
+within the current eligibility episode, not the timestamp at which a head flit
+first became ready. It is an experimental heuristic, not a starvation-freedom
+proof. A contender's streak resets when it receives service or leaves the
+candidate set. The adversarial regression now compares it under the exact same
+router-wide dynamic-bank workload as round-robin and oldest-ready. CI output
+is the evidence; no improvement is presumed in advance.

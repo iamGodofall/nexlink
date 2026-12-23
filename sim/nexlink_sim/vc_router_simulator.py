@@ -40,8 +40,8 @@ class VCRouterConfig:
         if min(self.link_latency_cycles, self.router_latency_cycles,
                self.credit_return_latency_cycles) < 0:
             raise ValueError("latencies cannot be negative")
-        if self.arbitration_policy not in {"round_robin", "oldest_ready"}:
-            raise ValueError("arbitration_policy must be round_robin or oldest_ready")
+        if self.arbitration_policy not in {"round_robin", "oldest_ready", "longest_wait"}:
+            raise ValueError("arbitration_policy must be round_robin, oldest_ready, or longest_wait")
         if self.buffer_allocation_mode not in {"fixed", "shared", "banked", "router_wide"}:
             raise ValueError("buffer_allocation_mode must be fixed, shared, banked, or router_wide")
         if self.buffer_allocation_mode == "banked" and (
@@ -447,6 +447,15 @@ def simulate_vc_router(
                 # Resource feasibility is still checked in this priority order;
                 # an older candidate blocked by a resource does not block others.
                 ordered = sorted(round_robin_order, key=lambda item: item[1][6])
+            elif config.arbitration_policy == "longest_wait":
+                # Prioritise the contender with the longest consecutive
+                # eligible-but-unserved streak. Stable sorting preserves RR
+                # order for ties. Blocked contenders are skipped by the
+                # ordinary resource checks below, so they cannot waste a grant.
+                ordered = sorted(
+                    round_robin_order,
+                    key=lambda item: -eligible_wait_streaks[(edge, item[0])],
+                )
             else:
                 ordered = round_robin_order
 

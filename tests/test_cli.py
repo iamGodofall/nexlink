@@ -55,6 +55,19 @@ class CLITests(unittest.TestCase):
         self.assertEqual(result["config"]["arbitration"], "oldest_ready")
         self.assertEqual(result["credit_conservation"], "passed")
 
+    def test_longest_wait_arbitration_policy_is_available_from_cli(self):
+        output = io.StringIO()
+        argv = [
+            "nexlink", "--model", "vc-router", "--topology", "ring",
+            "--nodes", "3", "--traffic", "permutation", "--flits", "1",
+            "--arbitration-policy", "longest_wait",
+        ]
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(output):
+            main()
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["config"]["arbitration"], "longest_wait")
+        self.assertEqual(result["credit_conservation"], "passed")
+
     def test_router_wide_buffer_mode_is_available_from_cli(self):
         output = io.StringIO()
         argv = [
