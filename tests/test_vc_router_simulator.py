@@ -426,6 +426,66 @@ class IntegratedVCRouterTests(unittest.TestCase):
             for mode, result in results.items()
         })
 
+
+    def test_router_wide_multi_flow_output_fairness_is_preserved(self):
+        graph = Topology("router-wide-two-flow-fairness")
+        graph.add_edge("a", "r")
+        graph.add_edge("b", "r")
+        graph.add_edge("r", "d")
+        result = simulate_vc_router(
+            graph,
+            (Demand("a", "d", 8), Demand("b", "d", 8)),
+            VCRouterConfig(
+                input_buffer_depth=2,
+                virtual_channels=2,
+                link_latency_cycles=0,
+                router_latency_cycles=0,
+                credit_return_latency_cycles=0,
+                buffer_allocation_mode="router_wide",
+                shared_buffer_minimum_per_vc=1,
+            ),
+        )
+        fairness = result["output_fairness"]["r->d"]
+        self.assertEqual(result["delivered_flits"], 16)
+        self.assertEqual(fairness["jains_index"], 1.0)
+        self.assertEqual(sorted(fairness["input_grants"].values()), [8, 8])
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+        self.assertEqual(result["router_wide_free_slots_at_completion"],
+                         result["router_wide_total_capacity_slots"])
+
+    def test_router_wide_single_bank_read_write_port_contention_is_visible(self):
+        graph = Topology("router-wide-bank-port-contention")
+        for left, right in (("a", "r"), ("c", "r"), ("r", "x"), ("r", "y")):
+            graph.add_edge(left, right)
+        demands = (Demand("a", "x", 8), Demand("c", "y", 8))
+        common = dict(
+            input_buffer_depth=2,
+            virtual_channels=2,
+            link_latency_cycles=2,
+            router_latency_cycles=0,
+            credit_return_latency_cycles=2,
+            buffer_allocation_mode="router_wide",
+            shared_buffer_minimum_per_vc=1,
+        )
+        narrow = simulate_vc_router(
+            graph, demands,
+            VCRouterConfig(**common, buffer_bank_read_ports=1, buffer_bank_write_ports=1),
+        )
+        wider = simulate_vc_router(
+            graph, demands,
+            VCRouterConfig(**common, buffer_bank_read_ports=2, buffer_bank_write_ports=2),
+        )
+        self.assertGreater(narrow["bank_read_stalls"], 0)
+        self.assertGreater(narrow["bank_write_stalls"], 0)
+        self.assertEqual(wider["bank_read_stalls"], 0)
+        self.assertEqual(wider["bank_write_stalls"], 0)
+        for result in (narrow, wider):
+            self.assertEqual(result["delivered_flits"], 16)
+            self.assertEqual(result["credits_reserved"], result["credits_returned"])
+            self.assertEqual(result["credit_pipeline_invariant"], "passed")
+            self.assertEqual(result["router_wide_free_slots_at_completion"],
+                             result["router_wide_total_capacity_slots"])
+
     def test_invalid_buffer_allocation_mode_and_guarantee_are_rejected(self):
         with self.assertRaises(ValueError):
             VCRouterConfig(buffer_allocation_mode="unbounded")

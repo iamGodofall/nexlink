@@ -11,9 +11,9 @@ NEXLINK is not defined by chasing or replacing a particular company or product. 
 ## Status
 
 - **Phase:** Architecture research and specification
-- **Implementation:** Topology/load model, packet store-and-forward simulator, unbounded flit-pipeline model, channel-dependency analysis, finite-buffer credit model, and integrated VC wormhole-router model (early research models)
+- **Implementation:** Topology/load model, packet/flit simulators, finite-buffer credit model, integrated VC wormhole router, and packet-level router-wide shared-buffer mode (early research models)
 - **Hardware:** No NEXLINK silicon or validated physical link exists yet
-- **Benchmarks:** No NEXLINK performance claims have been established
+- **Benchmarks:** One controlled router-wide cross-port borrowing result is documented; no hardware or general product-performance claims have been established
 
 NEXLINK is an ambitious research programme. The repository distinguishes proposals, hypotheses, simulations, synthesized results, and measured hardware results.
 

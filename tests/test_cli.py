@@ -43,5 +43,23 @@ class CLITests(unittest.TestCase):
         self.assertEqual(result["vc_ownership"], "all_released")
 
 
+    def test_router_wide_buffer_mode_is_available_from_cli(self):
+        output = io.StringIO()
+        argv = [
+            "nexlink", "--model", "vc-router", "--topology", "ring",
+            "--nodes", "3", "--traffic", "permutation", "--flits", "2",
+            "--buffer-depth", "2", "--virtual-channels", "2",
+            "--link-latency", "0", "--router-latency", "0",
+            "--buffer-allocation-mode", "router_wide",
+        ]
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(output):
+            main()
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["buffer_allocation_mode"], "router_wide")
+        self.assertEqual(result["buffer_capacity_scope"], "per_router_incoming_port_pool")
+        self.assertGreater(result["router_wide_total_capacity_slots"], 0)
+        self.assertEqual(result["credit_conservation"], "passed")
+
+
 if __name__ == "__main__":
     unittest.main()
