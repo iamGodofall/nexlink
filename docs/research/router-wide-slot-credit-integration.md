@@ -1,70 +1,119 @@
 # Router-Wide Slot and VC-Credit Integration
 
-## Purpose
+## Status
 
-The router-wide buffer pool assigns physical storage slots across multiple
-input-port/virtual-channel requesters. The per-VC credit mechanism separately
-limits how many flits a sender may have outstanding toward each downstream VC.
-These ledgers describe different parts of one transfer and must be coupled
-without counting one physical slot twice.
+**Implemented in the packet-level VC router simulator.** The mode is available
+as `buffer_allocation_mode="router_wide"` in `VCRouterConfig` and through
+the CLI's `--buffer-allocation-mode router_wide` option.
 
-The executable resource model is
-`sim/nexlink_sim/router_wide_pipeline.py`. It composes the slot inventory in
-`router_wide_buffer_pool.py` with one sender-side credit limit per requester.
+This is a discrete-event software model, not RTL or a physical router.
 
-## Transfer lifecycle
+## Resource scope and capacity
 
-For each flit, the model requires this sequence:
+Each router receives one finite slot pool shared across all of its incoming
+directed links and virtual channels. A requester is identified by
+`(upstream_neighbor, virtual_channel)`.
 
-1. **Forward reservation:** reserve one router-wide slot and one sender-side VC
-   credit. If either resource is unavailable, no reservation is made.
-2. **Arrival:** transition the slot from `forward_reserved` to `resident`.
-3. **Receiver consumption:** transition the slot from `resident` to
-   `release_pending`.
-4. **Reverse-credit acknowledgement:** release the global slot and restore the
-   sender-side credit together.
+For router (r), with (P_r) incoming directed ports, (V) VCs and configured
+per-requester depth parameter (D), the modeled pool capacity is:
 
-The slot remains occupied while the reverse acknowledgement is outstanding.
-This is a conservative reuse policy. An implementation that reassigns storage
-before the sender receives a credit must define and verify a separate token
-reassignment protocol; this model does not assume one.
+[
+C_r = P_r \times V \times D
+]
 
-## Conservation invariants
+The aggregate network storage budget is therefore:
 
-Let (S) be the set of active slot tokens and (C_r) the outstanding credits
-for requester (r). Let (O_r) be the number of occupied global slots owned by
-requester (r).
+[
+C_{network} = \sum_r C_r
+             = |E_{directed}| \times V \times D
+]
 
-The executable model checks:
+This matches the aggregate slot budget of the fixed, shared-per-link and
+banked-per-link modes for the same topology and configuration. It does not
+mean that the same capacity is available at every individual input port.
 
-- ( |S| = sum_r C_r )
-- ( |S| = C_{total} - F ), where (F) is the global free-slot count.
-- ( O_r = C_r ) for every requester.
-- (0 le C_r le D), where (D) is the configured per-VC credit depth.
-- Slot state transitions cannot skip arrival or receiver consumption.
-- A slot cannot be reused before acknowledgement.
+The router-wide pool uses one logical bank per router in this implementation.
+The simulator applies configured read/write port limits to that bank. More
+banks, bank placement, and physically realistic SRAM macros remain future
+experiments.
 
-The model assumes exclusive ownership of its `RouterWideBufferPool`; external
-mutation of that pool while the ledger is active is outside the contract.
+## Per-flit lifecycle
 
-## What is and is not demonstrated
+For each flit sent over directed edge (u \rightarrow v):
 
-The unit tests exercise atomic admission, credit-depth exhaustion, protected
-requester guarantees, lifecycle ordering, stale-token rejection, and a
-300-cycle deterministic mixed-requester stress schedule. CI compilation,
-unit tests, and deterministic smoke experiments validate the software model.
+1. **Forward reservation:** at launch, reserve a physical slot in router (v)'s
+   global pool for requester ((u, VC)), while incrementing the sender-side
+   per-VC outstanding-credit ledger.
+2. **Forward traversal:** the slot remains `forward_reserved`.
+3. **Arrival:** after the receiver's write-port admission succeeds, advance the
+   slot to `resident`. A flit delayed by bank write contention remains
+   forward-reserved and cannot be counted as resident prematurely.
+4. **Receiver consumption:** when the receiving router forwards the flit, or
+   the destination consumes it, advance the slot to `release_pending`.
+5. **Reverse-credit acknowledgement:** only when the reverse credit reaches
+   the sender is the global slot freed and the sender-side credit restored.
 
-This is **not yet** a packet-level router integration. It does not establish
-routing correctness, end-to-end throughput, bank-port timing, deadlock freedom
-of a network, SRAM implementation feasibility, area, power, or silicon
-performance. The bank-port scheduler remains a separate service model until
-its requests are driven by actual router events.
+For zero reverse-credit latency, consumption and acknowledgement occur in the
+same modeled cycle. For nonzero latency, the slot remains unavailable until the
+scheduled acknowledgement event.
 
-## Next integration boundary
+The implementation tracks the global slot token separately from the existing
+per-VC occupancy counter. The latter remains the sender's credit accounting;
+it is not added a second time to physical storage capacity.
 
-The next step is to bind these resource transactions to the packet simulator's
-actual launch, arrival, consumption, and reverse-credit events. That requires
-a per-router pool, a stable mapping from each incoming directed link and VC to
-a requester, and one token carried with each flit across the modeled pipeline.
-Only after those event-level invariants pass should the model be used for
-matched architecture benchmarks.
+## Conservation and protocol checks
+
+The packet simulator continues to check the per-VC pipeline identity:
+
+[
+C_{reserved} = F_{forward} + B_{receiver} + R_{reverse}
+]
+
+The router-wide ledger additionally checks:
+
+- active global slot tokens equal outstanding per-VC credits;
+- occupied slots equal the sum of outstanding credit tokens;
+- each requester’s slot occupancy equals its outstanding credit count;
+- no slot is released before receiver consumption and reverse acknowledgement;
+- no token is duplicated, forged, lost, or reused;
+- total router-wide capacity remains constant;
+- packet flit order and VC ownership are preserved.
+
+The pool's protected minimum is applied to each incoming-port/VC requester.
+Unused capacity can be borrowed across both VCs and incoming ports without
+consuming another requester's unmet minimum.
+
+## Matched cross-port borrowing experiment
+
+The deterministic regression
+`test_router_wide_pool_borrows_idle_input_port_capacity_at_equal_total_budget`
+compares fixed, shared-per-link, banked-per-link and router-wide allocation.
+
+- Same topology and 16-flit demand.
+- Same link, router and reverse-credit latencies.
+- Same input depth and VC count.
+- Same aggregate network slot budget across all four modes.
+- Idle neighboring input ports deliberately create borrowable capacity.
+- The experiment checks complete delivery, credit conservation, and router-wide
+  slot reclamation.
+
+Recorded output and interpretation are in
+`docs/benchmarks/router-wide-cross-port-borrowing.md`.
+
+## Evidence boundary
+
+The experiment demonstrates a benefit for one controlled synthetic workload.
+It does **not** establish universal throughput superiority, deadlock freedom
+for arbitrary routing, SRAM feasibility, physical timing, area, power, wiring
+cost, or silicon performance. The result is a simulator observation and must
+be challenged with incast, permutation, transpose, uniform-random, burst,
+multi-flow fairness, bank conflicts, and adversarial traffic before making
+broader claims.
+
+## Next engineering work
+
+1. Compare multiple simultaneous flows and quantify fairness/starvation.
+2. Add multi-bank router-wide pools with explicit read/write-port scheduling.
+3. Explore per-port guarantees, dynamic guarantees and bounded-wait arbitration.
+4. Run workload sweeps across depth, VCs, link latency and reverse-credit delay.
+5. Add synthesis/FPGA/physical evidence only when an implementation exists.
