@@ -76,8 +76,11 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                 fairness = result["output_fairness"]["r->sink"]
                 policy_metrics[name] = {
                     "makespan_cycles": result["makespan_cycles"],
+                    "throughput_flits_per_cycle": result["throughput_flits_per_cycle"],
+                    "bank_write_stalls": result["bank_write_stalls"],
                     "max_intergrant_gap_cycles": fairness["max_intergrant_gap_cycles"],
                     "max_consecutive_eligible_wait_cycles": fairness["max_consecutive_eligible_wait_cycles"],
+                    "grant_cycles_by_input": fairness["grant_cycles_by_input"],
                 }
                 grants = fairness["input_grants"]
                 self.assertGreater(fairness["max_intergrant_gap_cycles"], 0)
@@ -124,6 +127,7 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                     "throughput_flits_per_cycle": result["throughput_flits_per_cycle"],
                     "offered_flits": offered,
                     "output_grants_by_source": by_source,
+                    "grant_cycles_by_input": fairness["grant_cycles_by_input"],
                     "max_intergrant_gap_cycles": fairness["max_intergrant_gap_cycles"],
                     "max_consecutive_eligible_wait_cycles": fairness["max_consecutive_eligible_wait_cycles"],
                     "eligible_wait_by_input": fairness["max_eligible_wait_by_input"],
@@ -144,6 +148,25 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
             oldest["max_consecutive_eligible_wait_cycles"],
             rr["max_consecutive_eligible_wait_cycles"],
         )
+
+        # In this exact workload, longest-wait preserves RR's observed service
+        # gaps and makespan while reducing bank-write contention. This is a
+        # workload-specific regression guard, not a general scheduler theorem.
+        longest = policy_metrics["router_wide:dynamic:longest_wait"]
+        self.assertEqual(longest["makespan_cycles"], rr["makespan_cycles"])
+        self.assertEqual(
+            longest["throughput_flits_per_cycle"],
+            rr["throughput_flits_per_cycle"],
+        )
+        self.assertEqual(
+            longest["max_intergrant_gap_cycles"],
+            rr["max_intergrant_gap_cycles"],
+        )
+        self.assertEqual(
+            longest["max_consecutive_eligible_wait_cycles"],
+            rr["max_consecutive_eligible_wait_cycles"],
+        )
+        self.assertLess(longest["bank_write_stalls"], rr["bank_write_stalls"])
 
 
 if __name__ == "__main__":

@@ -118,5 +118,26 @@ within the current eligibility episode, not the timestamp at which a head flit
 first became ready. It is an experimental heuristic, not a starvation-freedom
 proof. A contender's streak resets when it receives service or leaves the
 candidate set. The adversarial regression now compares it under the exact same
-router-wide dynamic-bank workload as round-robin and oldest-ready. CI output
-is the evidence; no improvement is presumed in advance.
+router-wide dynamic-bank workload as round-robin and oldest-ready. CI run #174 (commit `141826cc`) passed the full validation workflow and
+measured the same unequal persistent-incast workload under all three policies.
+
+| Metric | Round-robin | Oldest-ready | Longest-wait |
+|---|---:|---:|---:|
+| Delivered flits | 120 | 120 | 120 |
+| Makespan | 123 cycles | 123 cycles | 123 cycles |
+| Throughput | 0.9756 flits/cycle | 0.9756 flits/cycle | 0.9756 flits/cycle |
+| Maximum inter-grant gap | 4 cycles | 9 cycles | 4 cycles |
+| Maximum consecutive eligible wait | 3 cycles | 15 cycles | 3 cycles |
+| Credit stalls | 0 | 0 | 0 |
+| Bank-write stalls | 31 | 22 | 21 |
+
+Longest-wait matched round-robin's makespan, throughput and two measured
+service-gap metrics in this workload, while reducing bank-write stalls by 10
+(32.3%). It did not increase delivered throughput or reduce completion time.
+Its grant-cycle trace is emitted by the regression so future changes can
+inspect whether the same aggregate metrics conceal a different service order.
+
+This is a single synthetic topology/workload and one deterministic bank
+mapping. It does not establish a general performance win, a hardware advantage,
+or starvation freedom. Round-robin remains the default until a broader
+workload matrix shows robust improvements without regressions.
