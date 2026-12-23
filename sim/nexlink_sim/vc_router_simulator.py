@@ -197,6 +197,11 @@ def simulate_vc_router(
     grants_by_input_output: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
     grant_cycles_by_input_output: dict[tuple[tuple[str, str], tuple[str, str, int]], list[int]] = defaultdict(list)
     contenders_by_output: dict[tuple[str, str], set[tuple[str, str, int]]] = defaultdict(set)
+    # Consecutive cycles in which an input queue is ready for this output
+    # but does not receive its grant. Absence from the ready candidate set
+    # resets the streak; bank/VC/credit blocking remains visible as waiting.
+    eligible_wait_streaks: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
+    max_eligible_wait_by_input: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
     packet_first_arrival: dict[int, int] = {}
 
     pending_packets = sorted((d.release_cycle, i) for i, d in enumerate(demands))
@@ -404,8 +409,16 @@ def simulate_vc_router(
                 if ready <= cycle and route[hop] == src and route[hop + 1] == dst:
                     candidates.append((input_key, flit))
             if not candidates:
+                # A queue that is not ready for this output is not continuously
+                # eligible; close its current waiting streak.
+                for wait_key in [item for item in eligible_wait_streaks if item[0] == edge]:
+                    eligible_wait_streaks[wait_key] = 0
                 continue
-            contenders_by_output[edge].update(key for key, _ in candidates)
+            candidate_keys = {key for key, _ in candidates}
+            contenders_by_output[edge].update(candidate_keys)
+            for wait_key in [item for item in eligible_wait_streaks
+                             if item[0] == edge and item[1] not in candidate_keys]:
+                eligible_wait_streaks[wait_key] = 0
 
             # Round-robin among currently eligible input virtual channels.
             candidates.sort(key=lambda item: item[0])
@@ -497,6 +510,18 @@ def simulate_vc_router(
 
             if selected is None or selected_vc is None:
                 continue
+
+            selected_input_key = input_key if selected is not None else None
+            for candidate_key in candidate_keys:
+                wait_key = (edge, candidate_key)
+                if candidate_key == selected_input_key:
+                    eligible_wait_streaks[wait_key] = 0
+                else:
+                    eligible_wait_streaks[wait_key] += 1
+                    max_eligible_wait_by_input[wait_key] = max(
+                        max_eligible_wait_by_input[wait_key],
+                        eligible_wait_streaks[wait_key],
+                    )
 
             input_key, flit = selected
             packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
@@ -660,6 +685,10 @@ def simulate_vc_router(
             for cycles in per_input_cycles.values()
             for earlier, later in zip(cycles, cycles[1:])
         ]
+        max_eligible_wait = max(
+            (max_eligible_wait_by_input.get((edge, key), 0) for key in contenders),
+            default=0,
+        )
         output_fairness[f"{edge[0]}->{edge[1]}"] = {
             "jains_index": (total * total / (len(counts) * squares)) if squares else 1.0,
             "input_grants": {
@@ -668,6 +697,11 @@ def simulate_vc_router(
             },
             "grant_cycles_by_input": per_input_cycles,
             "max_intergrant_gap_cycles": max(intergrant_gaps, default=0),
+            "max_consecutive_eligible_wait_cycles": max_eligible_wait,
+            "max_eligible_wait_by_input": {
+                f"{key[0]}:{key[1]}:vc{key[2]}": max_eligible_wait_by_input.get((edge, key), 0)
+                for key in contenders
+            },
             "contending_input_queue_count": len(contenders),
         }
 

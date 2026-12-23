@@ -31,12 +31,16 @@ For every allocation mode:
 - each source receives exactly its offered number of output grants;
 - router-wide pools reclaim every slot at completion.
 
-The simulator also records every output grant cycle per input queue and reports
-the largest interval between consecutive grants to the same input queue
-(`max_intergrant_gap_cycles`). This is a measured grant-spacing statistic,
-not a formal bound on waiting time: it excludes time before a queue first
-becomes an observed contender and does not prove that an always-backlogged
-contender is continuously eligible for service.
+The simulator records every output grant cycle per input queue and reports
+the largest interval between consecutive grants (`max_intergrant_gap_cycles`).
+It now also tracks each ready input queue's consecutive cycles in the candidate
+set for an output without receiving that output's grant
+(`max_consecutive_eligible_wait_cycles`, with per-input breakdown). A queue
+that is not ready for that output is not counted as continuously eligible;
+bank, VC-allocation and credit blocking still count as waiting because the
+queue remains a ready candidate but cannot win a grant. This is a simulator
+observation under the modeled arbitration/resource rules, not a formal
+worst-case bound for arbitrary traffic.
 
 ## Interpretation and limits
 
