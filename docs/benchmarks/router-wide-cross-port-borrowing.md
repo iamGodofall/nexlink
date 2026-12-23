@@ -119,3 +119,25 @@ This establishes that bank partitioning can relieve a modeled port bottleneck
 when placement distributes concurrent requests. It does not establish that
 dynamic placement is optimal, nor does it account for physical bank distance,
 crossbar cost, arbitration delay, area, power or wiring.
+
+
+## Bank-mapping policy challenge
+
+The router-wide simulator exposes four placement policies through
+`router_wide_bank_mapping` and the CLI's `--router-wide-bank-mapping`:
+
+- `dynamic`: choose the least-occupied bank, deterministic tie-break.
+- `port_local`: prefer a stable bank derived from the incoming port.
+- `vc_interleaved`: map by VC index.
+- `xor`: map using a stable port number XOR the VC index.
+
+A two-flow regression deliberately sends both active requesters on VC 0.
+VC-interleaving therefore sends both toward the same bank and exhibits read
+and write port conflicts. Dynamic placement distributes their reservations
+across banks and avoids those conflicts in this schedule. Port-local and XOR
+also separate the two chosen source ports in this particular graph.
+
+This is a targeted mapping result, not a universal ranking. Other topologies,
+VC assignments, skew, bank capacities and access patterns can reverse the
+ordering. The policies must be compared over a workload suite before selecting
+a default for an actual design.

@@ -35,9 +35,10 @@ mean that the same capacity is available at every individual input port.
 The router-wide pool can be partitioned into one or more logical banks per
 router. The effective bank count is bounded by the router's slot capacity;
 capacity is distributed as evenly as possible. The current simulator uses
-deterministic least-occupied-bank placement and applies read/write port limits
-per allocated bank. This is still a logical service model, not a physical SRAM
-macro or placement model.
+deterministic least-occupied placement by default. Alternative policies are
+available: port-local, VC-interleaved and XOR. The simulator applies read/write
+port limits to the bank holding each slot token. This is still a logical
+service model, not a physical SRAM macro or placement model.
 
 ## Per-flit lifecycle
 
@@ -125,17 +126,23 @@ The packet-level tests now also cover:
 - Dynamic placement across two router-wide banks can place simultaneous flows
   in different banks, avoiding the tested single-bank read/write conflicts
   while retaining one read and one write port per bank.
+- In a two-flow mapping challenge, VC-interleaving maps two VC-0 requesters to
+  the same bank and exposes read/write conflicts; dynamic placement avoids
+  those conflicts for the tested schedule. Port-local and XOR also separate
+  the selected source ports in that particular topology.
 - All configurations deliver all flits and conserve credits and slot tokens.
 - CLI dispatch of the router-wide allocation mode.
 
-CI run #155 passed with 181 unit tests and deterministic smoke experiments.
+CI run #155 passed with 181 unit tests; CI #157 passed with 182 tests after
+multi-bank placement was added; CI #159 passed with 184 tests after bank-mapping
+policy coverage was added. Each run also passed deterministic smoke experiments.
 
 ## Next engineering work
 
 1. Challenge fairness with unequal, bursty and continuously backlogged flows;
    measure per-requester p50/p95/p99 wait, starvation and bounded service.
 2. Compare dynamic least-occupied placement against port-local, VC-interleaved
-   and XOR mappings under skewed and adversarial traffic.
+   and XOR mappings under broader skewed and adversarial traffic.
 3. Measure bank utilization, conflicts, allocator delay and bounded wait.
 4. Compare dynamic guarantees, admission policies and allocator complexity.
 5. Add synthesis/FPGA/physical evidence only when an implementation exists.
