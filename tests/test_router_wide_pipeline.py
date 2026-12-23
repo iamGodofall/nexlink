@@ -84,5 +84,48 @@ class RouterWidePipelineLedgerTests(unittest.TestCase):
             RouterWidePipelineLedger(self.ledger.pool, credit_depth=0)
 
 
+    def test_long_mixed_requester_run_never_leaks_slots_or_credits(self):
+        requesters = (("north", 0), ("south", 0), ("east", 1), ("west", 1))
+        pool = RouterWideBufferPool(
+            requesters=requesters,
+            bank_capacities=(4, 4, 4),
+            guarantees=(1, 1, 1, 1),
+        )
+        ledger = RouterWidePipelineLedger(pool, credit_depth=3)
+        active = []
+        next_flit = {requester: 0 for requester in requesters}
+
+        # Deterministic adversarial schedule: cycle requesters unevenly,
+        # hold some credits in the reverse path, and drain in FIFO order.
+        for cycle in range(300):
+            requester = requesters[(cycle * 3) % len(requesters)]
+            flit_id = next_flit[requester]
+            token = ledger.reserve_forward(requester, cycle, flit_id)
+            if token is not None:
+                next_flit[requester] += 1
+                ledger.arrive(token)
+                ledger.consume(token)
+                active.append((cycle + (cycle % 4), token))
+
+            due = [entry for entry in active if entry[0] <= cycle]
+            active = [entry for entry in active if entry[0] > cycle]
+            for _, due_token in due:
+                ledger.acknowledge_credit(due_token)
+
+            snapshot = ledger.snapshot()
+            self.assertLessEqual(snapshot["occupied_slots"], snapshot["slot_capacity"])
+            self.assertEqual(
+                snapshot["occupied_slots"],
+                sum(snapshot["outstanding_credits"].values()),
+            )
+
+        for _, token in sorted(active, key=lambda item: item[0]):
+            ledger.acknowledge_credit(token)
+        final = ledger.snapshot()
+        self.assertEqual(final["occupied_slots"], 0)
+        self.assertEqual(final["free_slots"], final["slot_capacity"])
+        self.assertTrue(all(value == 0 for value in final["outstanding_credits"].values()))
+
+
 if __name__ == "__main__":
     unittest.main()
