@@ -55,7 +55,7 @@ class BankPortSchedulerTests(unittest.TestCase):
         result = scheduler.tick()
         self.assertIn("read-head", {x.request_id for x in result.granted})
         self.assertEqual(len([x for x in result.granted if x.operation == "write"]), 1)
-        self.assertEqual(scheduler.pending()[0].request_id, "write-0")
+        self.assertEqual(scheduler.pending()[0].request_id, "write-1")
 
     def test_fifo_is_preserved_within_each_operation_class(self):
         scheduler = BankPortScheduler(bank_count=1, read_ports=1, write_ports=1)
