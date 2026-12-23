@@ -195,6 +195,7 @@ def simulate_vc_router(
     bank_writes = 0
     grants_by_output: dict[tuple[str, str], int] = defaultdict(int)
     grants_by_input_output: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
+    grant_cycles_by_input_output: dict[tuple[tuple[str, str], tuple[str, str, int]], list[int]] = defaultdict(list)
     contenders_by_output: dict[tuple[str, str], set[tuple[str, str, int]]] = defaultdict(set)
     packet_first_arrival: dict[int, int] = {}
 
@@ -574,6 +575,7 @@ def simulate_vc_router(
             rr_last[edge] = input_key
             grants_by_output[edge] += 1
             grants_by_input_output[(edge, input_key)] += 1
+            grant_cycles_by_input_output[(edge, input_key)].append(cycle)
             link_transmissions += 1
             arrival_cycle = cycle + 1 + config.link_latency_cycles
             heappush(
@@ -649,12 +651,23 @@ def simulate_vc_router(
         counts = [grants_by_input_output.get((edge, key), 0) for key in contenders]
         total = sum(counts)
         squares = sum(value * value for value in counts)
+        per_input_cycles = {
+            f"{key[0]}:{key[1]}:vc{key[2]}": grant_cycles_by_input_output.get((edge, key), [])
+            for key in contenders
+        }
+        intergrant_gaps = [
+            later - earlier
+            for cycles in per_input_cycles.values()
+            for earlier, later in zip(cycles, cycles[1:])
+        ]
         output_fairness[f"{edge[0]}->{edge[1]}"] = {
             "jains_index": (total * total / (len(counts) * squares)) if squares else 1.0,
             "input_grants": {
                 f"{key[0]}:{key[1]}:vc{key[2]}": grants_by_input_output.get((edge, key), 0)
                 for key in contenders
             },
+            "grant_cycles_by_input": per_input_cycles,
+            "max_intergrant_gap_cycles": max(intergrant_gaps, default=0),
             "contending_input_queue_count": len(contenders),
         }
 
