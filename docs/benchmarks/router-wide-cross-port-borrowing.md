@@ -80,3 +80,23 @@ advantage.
 - Single-port, 1R1W and multiported bank variants.
 - Sensitivity to protected minimums, pool size, VC count and credit latency.
 - Repeated seeds and workload sweeps, with raw per-flow metrics.
+
+
+## Multi-flow and port-contention checks
+
+The packet-level regression suite also includes two independent challenges:
+
+- **Equal-flow fairness:** two simultaneous eight-flit flows enter a router from
+  different ports and contend for the same output. Router-wide allocation
+  preserves a Jain output-grant fairness index of 1.0, with eight grants per
+  input flow.
+- **Finite bank service:** two simultaneous flows use different outputs but
+  share the same router-wide bank. A one-read/one-write-port configuration
+  records both read and write stalls. Raising the logical bank to two
+  read/two write ports removes those modeled stalls for this test. Both
+  configurations deliver all flits and conserve credits and slot tokens.
+
+These checks validate fairness and the existence of a bank-port bottleneck;
+they do not establish that adding ports is free. Additional ports have
+implementation, area, wiring and power costs that this simulator does not
+estimate.

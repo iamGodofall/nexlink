@@ -110,10 +110,26 @@ be challenged with incast, permutation, transpose, uniform-random, burst,
 multi-flow fairness, bank conflicts, and adversarial traffic before making
 broader claims.
 
+## Additional protocol and contention regressions
+
+The packet-level tests now also cover:
+
+- Two equal simultaneous flows sharing an output: Jain's output-grant fairness
+  index is 1.0, with eight grants per flow.
+- A single router-wide bank with one read and one write port: concurrent
+  multi-input arrivals and departures produce observable read/write stalls.
+- Increasing that bank to two read and two write ports removes those modeled
+  stalls for the same test traffic; all flits still deliver and all credits and
+  slots are conserved.
+- CLI dispatch of the router-wide allocation mode.
+
+CI run #155 passed with 181 unit tests and deterministic smoke experiments.
+
 ## Next engineering work
 
-1. Compare multiple simultaneous flows and quantify fairness/starvation.
-2. Add multi-bank router-wide pools with explicit read/write-port scheduling.
-3. Explore per-port guarantees, dynamic guarantees and bounded-wait arbitration.
-4. Run workload sweeps across depth, VCs, link latency and reverse-credit delay.
+1. Challenge fairness with unequal, bursty and continuously backlogged flows;
+   measure per-requester p50/p95/p99 wait, starvation and bounded service.
+2. Add multi-bank router-wide pools with explicit placement and arbitration.
+3. Compare dynamic guarantees, admission policies and allocator complexity.
+4. Sweep topology, traffic, depth, VCs, link latency and reverse-credit delay.
 5. Add synthesis/FPGA/physical evidence only when an implementation exists.
