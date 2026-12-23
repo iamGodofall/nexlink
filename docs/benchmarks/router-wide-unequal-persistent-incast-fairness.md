@@ -31,8 +31,12 @@ For every allocation mode:
 - each source receives exactly its offered number of output grants;
 - router-wide pools reclaim every slot at completion.
 
-The test reports makespan, throughput, per-source grants, credit stalls and
-bank-port stalls.
+The simulator also records every output grant cycle per input queue and reports
+the largest interval between consecutive grants to the same input queue
+(`max_intergrant_gap_cycles`). This is a measured grant-spacing statistic,
+not a formal bound on waiting time: it excludes time before a queue first
+becomes an observed contender and does not prove that an always-backlogged
+contender is continuously eligible for service.
 
 ## Interpretation and limits
 
@@ -43,4 +47,7 @@ establish a maximum service gap under unbounded arrivals. It also does not
 cover arbitrary multi-hop route interactions or physical SRAM timing.
 
 A passing result establishes simulator behavior only, not hardware fairness or
-performance.
+performance. The next step is to track continuously eligible-but-unserved
+contenders explicitly, distinguish arbitration blocking from bank/credit
+resource blocking, and derive or falsify a service-gap bound under adversarial
+arrival schedules.
