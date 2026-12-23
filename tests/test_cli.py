@@ -42,16 +42,18 @@ class CLITests(unittest.TestCase):
         self.assertEqual(result["credit_conservation"], "passed")
         self.assertEqual(result["vc_ownership"], "all_released")
 
-
     def test_arbitration_policy_is_available_from_cli(self):
-        from nexlink_sim.cli import build_parser
-
-        args = build_parser().parse_args([
-            "simulate",
-            "--model", "vc_router",
+        output = io.StringIO()
+        argv = [
+            "nexlink", "--model", "vc-router", "--topology", "ring",
+            "--nodes", "3", "--traffic", "permutation", "--flits", "1",
             "--arbitration-policy", "oldest_ready",
-        ])
-        self.assertEqual(args.arbitration_policy, "oldest_ready")
+        ]
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(output):
+            main()
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["config"]["arbitration"], "oldest_ready")
+        self.assertEqual(result["credit_conservation"], "passed")
 
     def test_router_wide_buffer_mode_is_available_from_cli(self):
         output = io.StringIO()
