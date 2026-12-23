@@ -76,3 +76,29 @@ credit/slot conservation, per-flow grant totals and service-outcome accounting.
 This is an experiment, not a claim that age-based arbitration is superior.
 The current age is head-flit ready time, not packet age or accumulated service
 debt. Starvation freedom under arbitrary traffic is not established.
+
+## Arbitration result: oldest-ready is not a universal improvement
+
+CI run #171 (commit `e8d109d9`) completed the unequal persistent-incast
+comparison. Router-wide dynamic-bank configurations used identical traffic,
+buffer resources, link timing and bank settings; only arbitration changed.
+
+| Metric | Round-robin | Oldest-ready |
+|---|---:|---:|
+| Delivered flits | 120 | 120 |
+| Makespan | 123 cycles | 123 cycles |
+| Throughput | 0.9756 flits/cycle | 0.9756 flits/cycle |
+| Maximum inter-grant gap | 4 cycles | 9 cycles |
+| Maximum consecutive eligible wait | 3 cycles | 15 cycles |
+| Credit stalls | 0 | 0 |
+| Bank-write stalls | 31 | 22 |
+
+Age priority reduced bank-write stalls by 9 in this run but increased the
+worst inter-grant gap by 125% and maximum eligible-wait streak by 5x, without
+improving makespan or throughput. It therefore fails this workload as a
+fairness improvement. Head-flit age alone is not a sufficient arbitration
+objective under unequal backlogs and resource interactions.
+
+The regression now preserves this counterexample. Oldest-ready remains
+available for research, but round-robin remains the baseline. This is one
+deterministic workload, not a universal ranking of schedulers.

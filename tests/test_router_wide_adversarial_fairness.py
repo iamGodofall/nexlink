@@ -57,6 +57,7 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                     }
                 )
 
+        policy_metrics = {}
         for name, config in configurations.items():
             with self.subTest(policy=name):
                 result = simulate_vc_router(graph, demands, config)
@@ -67,6 +68,11 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                 self.assertEqual(result["outstanding_credits"], 0)
                 self.assertEqual(result["vc_ownership"], "all_released")
                 fairness = result["output_fairness"]["r->sink"]
+                policy_metrics[name] = {
+                    "makespan_cycles": result["makespan_cycles"],
+                    "max_intergrant_gap_cycles": fairness["max_intergrant_gap_cycles"],
+                    "max_consecutive_eligible_wait_cycles": fairness["max_consecutive_eligible_wait_cycles"],
+                }
                 grants = fairness["input_grants"]
                 self.assertGreater(fairness["max_intergrant_gap_cycles"], 0)
                 self.assertGreaterEqual(fairness["max_consecutive_eligible_wait_cycles"], 0)
@@ -121,6 +127,17 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                     "bank_read_stalls": result["bank_read_stalls"],
                     "bank_write_stalls": result["bank_write_stalls"],
                 })
+
+        # Keep a deterministic counterexample to the assumption that
+        # oldest-ready priority necessarily improves fairness.
+        rr = policy_metrics["router_wide:dynamic"]
+        oldest = policy_metrics["router_wide:dynamic:oldest_ready"]
+        self.assertEqual(oldest["makespan_cycles"], rr["makespan_cycles"])
+        self.assertGreater(oldest["max_intergrant_gap_cycles"], rr["max_intergrant_gap_cycles"])
+        self.assertGreater(
+            oldest["max_consecutive_eligible_wait_cycles"],
+            rr["max_consecutive_eligible_wait_cycles"],
+        )
 
 
 if __name__ == "__main__":
