@@ -388,7 +388,7 @@ class IntegratedVCRouterTests(unittest.TestCase):
                 VCRouterConfig(
                     **common,
                     buffer_allocation_mode=mode,
-                    buffer_bank_count=2,
+                    buffer_bank_count=1 if mode == "router_wide" else 2,
                 ),
             )
             for mode in ("fixed", "shared", "banked", "router_wide")
@@ -426,6 +426,36 @@ class IntegratedVCRouterTests(unittest.TestCase):
             for mode, result in results.items()
         })
 
+
+
+    def test_router_wide_dynamic_multi_bank_placement_avoids_single_bank_conflicts(self):
+        graph = Topology("router-wide-dynamic-multibank")
+        for left, right in (("a", "r"), ("c", "r"), ("r", "x"), ("r", "y")):
+            graph.add_edge(left, right)
+        demands = (Demand("a", "x", 8), Demand("c", "y", 8))
+        result = simulate_vc_router(
+            graph,
+            demands,
+            VCRouterConfig(
+                input_buffer_depth=2,
+                virtual_channels=2,
+                link_latency_cycles=2,
+                router_latency_cycles=0,
+                credit_return_latency_cycles=2,
+                buffer_allocation_mode="router_wide",
+                buffer_bank_count=2,
+                buffer_bank_read_ports=1,
+                buffer_bank_write_ports=1,
+                shared_buffer_minimum_per_vc=1,
+            ),
+        )
+        self.assertEqual(result["delivered_flits"], 16)
+        self.assertGreaterEqual(result["router_wide_bank_counts"]["r"], 2)
+        self.assertEqual(result["bank_read_stalls"], 0)
+        self.assertEqual(result["bank_write_stalls"], 0)
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+        self.assertEqual(result["router_wide_free_slots_at_completion"],
+                         result["router_wide_total_capacity_slots"])
 
     def test_router_wide_multi_flow_output_fairness_is_preserved(self):
         graph = Topology("router-wide-two-flow-fairness")
@@ -465,6 +495,7 @@ class IntegratedVCRouterTests(unittest.TestCase):
             router_latency_cycles=0,
             credit_return_latency_cycles=2,
             buffer_allocation_mode="router_wide",
+            buffer_bank_count=1,
             shared_buffer_minimum_per_vc=1,
         )
         narrow = simulate_vc_router(

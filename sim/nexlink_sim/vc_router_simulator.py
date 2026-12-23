@@ -46,6 +46,11 @@ class VCRouterConfig:
                 or self.buffer_bank_count < 1
                 or self.buffer_bank_count > self.virtual_channels):
             raise ValueError("buffer_bank_count must be an integer in [1, virtual_channels]")
+        if self.buffer_allocation_mode == "router_wide" and (
+                not isinstance(self.buffer_bank_count, int)
+                or isinstance(self.buffer_bank_count, bool)
+                or self.buffer_bank_count < 1):
+            raise ValueError("router-wide buffer_bank_count must be a positive integer")
         if (not isinstance(self.buffer_bank_read_ports, int)
                 or isinstance(self.buffer_bank_read_ports, bool)
                 or self.buffer_bank_read_ports < 1):
@@ -227,14 +232,25 @@ def simulate_vc_router(
     }
     router_wide_ledgers: dict[str, RouterWidePipelineLedger] = {}
     router_wide_tokens: dict[tuple[tuple[str, str], int, int, int], SlotToken] = {}
+    router_wide_bank_counts: dict[str, int] = {}
     if config.buffer_allocation_mode == "router_wide":
         for router, incoming_edges in incoming_edges_by_router.items():
             requesters = tuple((edge[0], vc) for edge in incoming_edges for vc in range(config.virtual_channels))
             if not requesters:
                 continue
             capacity = config.input_buffer_depth * len(requesters)
-            pool = RouterWideBufferPool(requesters=requesters, bank_capacities=(capacity,), guarantees=(config.shared_buffer_minimum_per_vc,) * len(requesters), mapping="dynamic")
+            bank_count = min(config.buffer_bank_count, capacity)
+            bank_capacities = tuple(
+                capacity // bank_count + (1 if bank < capacity % bank_count else 0)
+                for bank in range(bank_count)
+            )
+            pool = RouterWideBufferPool(
+                requesters=requesters, bank_capacities=bank_capacities,
+                guarantees=(config.shared_buffer_minimum_per_vc,) * len(requesters),
+                mapping="dynamic",
+            )
             router_wide_ledgers[router] = RouterWidePipelineLedger(pool, credit_depth=capacity)
+            router_wide_bank_counts[router] = bank_count
     credit_pipeline_invariant_checks = 0
 
     def check_credit_pipeline() -> None:
@@ -342,8 +358,10 @@ def simulate_vc_router(
             else:
                 if config.buffer_allocation_mode == "fixed":
                     write_bank = incoming_edge_index[(destination, edge)] * config.virtual_channels + vc
-                elif config.buffer_allocation_mode in {"shared", "router_wide"}:
+                elif config.buffer_allocation_mode == "shared":
                     write_bank = 0
+                elif config.buffer_allocation_mode == "router_wide":
+                    write_bank = router_wide_ledgers[destination].pool.snapshot()[wide_token.slot_index].bank
                 else:
                     write_bank = (incoming_edge_index[(destination, edge)] + vc) % config.buffer_bank_count
                 write_key = (destination, write_bank)
@@ -409,8 +427,15 @@ def simulate_vc_router(
                     incoming_edge = (input_key[1], input_key[0])
                     if config.buffer_allocation_mode == "fixed":
                         read_bank = incoming_edge_index[(src, incoming_edge)] * config.virtual_channels + input_key[2]
-                    elif config.buffer_allocation_mode in {"shared", "router_wide"}:
+                    elif config.buffer_allocation_mode == "shared":
                         read_bank = 0
+                    elif config.buffer_allocation_mode == "router_wide":
+                        read_token = router_wide_tokens.get(
+                            (incoming_edge, input_key[2], packet_id, flit[1])
+                        )
+                        if read_token is None:
+                            raise RuntimeError("router-wide input read missing slot token")
+                        read_bank = router_wide_ledgers[src].pool.snapshot()[read_token.slot_index].bank
                     else:
                         read_bank = (incoming_edge_index[(src, incoming_edge)] + input_key[2]) % config.buffer_bank_count
                     read_key = (src, read_bank)
@@ -475,8 +500,15 @@ def simulate_vc_router(
                 incoming_edge = (input_key[1], input_key[0])
                 if config.buffer_allocation_mode == "fixed":
                     read_bank = incoming_edge_index[(input_key[0], incoming_edge)] * config.virtual_channels + input_key[2]
-                elif config.buffer_allocation_mode in {"shared", "router_wide"}:
+                elif config.buffer_allocation_mode == "shared":
                     read_bank = 0
+                elif config.buffer_allocation_mode == "router_wide":
+                    read_token = router_wide_tokens.get(
+                        (incoming_edge, input_key[2], packet_id, flit_index)
+                    )
+                    if read_token is None:
+                        raise RuntimeError("router-wide input read missing slot token")
+                    read_bank = router_wide_ledgers[input_key[0]].pool.snapshot()[read_token.slot_index].bank
                 else:
                     read_bank = (incoming_edge_index[(input_key[0], incoming_edge)] + input_key[2]) % config.buffer_bank_count
                 bank_reads_this_cycle[(input_key[0], read_bank)] += 1
@@ -674,13 +706,14 @@ def simulate_vc_router(
         "router_wide_router_count": len(router_wide_ledgers),
         "router_wide_total_capacity_slots": sum(ledger.pool.capacity for ledger in router_wide_ledgers.values()),
         "router_wide_free_slots_at_completion": sum(ledger.pool.free_count for ledger in router_wide_ledgers.values()),
+        "router_wide_bank_counts": dict(router_wide_bank_counts),
         "shared_buffer_minimum_per_vc": (
             config.shared_buffer_minimum_per_vc
             if config.buffer_allocation_mode in {"shared", "banked"} else None
         ),
         "buffer_bank_count": (
-            1 if config.buffer_allocation_mode in {"shared", "router_wide"}
-            else config.buffer_bank_count if config.buffer_allocation_mode == "banked"
+            1 if config.buffer_allocation_mode == "shared"
+            else config.buffer_bank_count if config.buffer_allocation_mode in {"banked", "router_wide"}
             else None
         ),
         "buffer_capacity_scope": (
@@ -702,7 +735,7 @@ def simulate_vc_router(
             "buffer_bank_read_ports": config.buffer_bank_read_ports,
             "buffer_bank_write_ports": config.buffer_bank_write_ports,
             "bank_read_mapping": (
-                "single_router_wide_bank" if config.buffer_allocation_mode == "router_wide"
+                "dynamic_least_occupied_router_wide_bank" if config.buffer_allocation_mode == "router_wide"
                 else "shared_single_bank" if config.buffer_allocation_mode == "shared"
                 else "fixed_per_input_vc_bank" if config.buffer_allocation_mode == "fixed"
                 else "router_wide_incoming_edge_and_vc_interleaving"
