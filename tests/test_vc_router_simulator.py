@@ -289,6 +289,81 @@ class IntegratedVCRouterTests(unittest.TestCase):
         self.assertEqual(result["config"]["buffer_allocation_mode"], "shared")
         self.assertEqual(result["config"]["shared_buffer_minimum_per_vc"], 1)
 
+
+    def test_router_wide_pool_is_coupled_to_packet_events_and_reverse_credit(self):
+        graph = Topology("router-wide-single-link")
+        graph.add_edge("a", "b")
+        result = simulate_vc_router(
+            graph,
+            (Demand("a", "b", 6),),
+            VCRouterConfig(
+                input_buffer_depth=1,
+                virtual_channels=1,
+                link_latency_cycles=0,
+                router_latency_cycles=0,
+                credit_return_latency_cycles=3,
+                buffer_allocation_mode="router_wide",
+                shared_buffer_minimum_per_vc=1,
+            ),
+        )
+        self.assertEqual(result["delivered_flits"], 6)
+        self.assertGreater(result["credit_stalls"], 0)
+        self.assertEqual(result["credits_reserved"], 6)
+        self.assertEqual(result["credits_returned"], 6)
+        self.assertEqual(result["outstanding_credits"], 0)
+        self.assertEqual(result["router_wide_router_count"], 1)
+        self.assertEqual(result["router_wide_total_capacity_slots"], 1)
+        self.assertEqual(result["router_wide_free_slots_at_completion"], 1)
+        self.assertEqual(result["credit_pipeline_invariant"], "passed")
+        self.assertEqual(result["vc_ownership"], "all_released")
+
+    def test_router_wide_pool_tracks_each_hop_and_releases_all_router_slots(self):
+        graph = Topology("router-wide-multihop")
+        graph.add_edge("a", "r")
+        graph.add_edge("b", "r")
+        graph.add_edge("r", "d")
+        result = simulate_vc_router(
+            graph,
+            (Demand("a", "d", 5), Demand("b", "d", 5)),
+            VCRouterConfig(
+                input_buffer_depth=2,
+                virtual_channels=2,
+                link_latency_cycles=1,
+                router_latency_cycles=0,
+                credit_return_latency_cycles=2,
+                buffer_allocation_mode="router_wide",
+                shared_buffer_minimum_per_vc=1,
+            ),
+        )
+        self.assertEqual(result["delivered_flits"], 10)
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+        self.assertEqual(result["outstanding_credits"], 0)
+        self.assertEqual(result["router_wide_router_count"], 2)
+        self.assertEqual(result["router_wide_total_capacity_slots"], 12)
+        self.assertEqual(result["router_wide_free_slots_at_completion"], 12)
+        self.assertEqual(result["packet_flit_order"], "passed")
+        self.assertEqual(result["credit_pipeline_invariant"], "passed")
+        self.assertEqual(result["vc_ownership"], "all_released")
+
+    def test_router_wide_pool_supports_immediate_credit_acknowledgement(self):
+        graph = Topology("router-wide-immediate-credit")
+        graph.add_edge("a", "b")
+        result = simulate_vc_router(
+            graph,
+            (Demand("a", "b", 3),),
+            VCRouterConfig(
+                input_buffer_depth=1,
+                virtual_channels=1,
+                link_latency_cycles=0,
+                router_latency_cycles=0,
+                credit_return_latency_cycles=0,
+                buffer_allocation_mode="router_wide",
+            ),
+        )
+        self.assertEqual(result["delivered_flits"], 3)
+        self.assertEqual(result["credits_reserved"], result["credits_returned"])
+        self.assertEqual(result["router_wide_free_slots_at_completion"], 1)
+
     def test_invalid_buffer_allocation_mode_and_guarantee_are_rejected(self):
         with self.assertRaises(ValueError):
             VCRouterConfig(buffer_allocation_mode="unbounded")
