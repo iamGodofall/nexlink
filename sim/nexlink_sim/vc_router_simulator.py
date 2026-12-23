@@ -13,6 +13,8 @@ from heapq import heappop, heappush
 from itertools import count
 from math import ceil
 
+from .router_wide_buffer_pool import RouterWideBufferPool
+from .router_wide_pipeline import RouterWidePipelineLedger, SlotToken
 from .topology import Topology
 from .traffic import Demand
 
@@ -36,8 +38,8 @@ class VCRouterConfig:
         if min(self.link_latency_cycles, self.router_latency_cycles,
                self.credit_return_latency_cycles) < 0:
             raise ValueError("latencies cannot be negative")
-        if self.buffer_allocation_mode not in {"fixed", "shared", "banked"}:
-            raise ValueError("buffer_allocation_mode must be 'fixed', 'shared', or 'banked'")
+        if self.buffer_allocation_mode not in {"fixed", "shared", "banked", "router_wide"}:
+            raise ValueError("buffer_allocation_mode must be fixed, shared, banked, or router_wide")
         if self.buffer_allocation_mode == "banked" and (
                 not isinstance(self.buffer_bank_count, int)
                 or isinstance(self.buffer_bank_count, bool)
@@ -92,7 +94,7 @@ def _assert_credit_pipeline_invariants(
 
     reverse_counts: dict[tuple[tuple[str, str], int], int] = defaultdict(int)
     for event in credit_events or ():
-        _, _, edge, vc = event
+        _, _, edge, vc, *_ = event
         reverse_counts[(edge, vc)] += 1
 
     receiver_counts: dict[tuple[tuple[str, str], int], int] = defaultdict(int)
@@ -223,6 +225,16 @@ def simulate_vc_router(
         for node, edges in incoming_edges_by_router.items()
         for index, edge in enumerate(edges)
     }
+    router_wide_ledgers: dict[str, RouterWidePipelineLedger] = {}
+    router_wide_tokens: dict[tuple[tuple[str, str], int, int, int], SlotToken] = {}
+    if config.buffer_allocation_mode == "router_wide":
+        for router, incoming_edges in incoming_edges_by_router.items():
+            requesters = tuple((edge[0], vc) for edge in incoming_edges for vc in range(config.virtual_channels))
+            if not requesters:
+                continue
+            capacity = config.input_buffer_depth * len(requesters)
+            pool = RouterWideBufferPool(requesters=requesters, bank_capacities=(capacity,), guarantees=(config.shared_buffer_minimum_per_vc,) * len(requesters), mapping="dynamic")
+            router_wide_ledgers[router] = RouterWidePipelineLedger(pool, credit_depth=capacity)
     credit_pipeline_invariant_checks = 0
 
     def check_credit_pipeline() -> None:
@@ -234,19 +246,27 @@ def simulate_vc_router(
             )
             credit_pipeline_invariant_checks += 1
 
-    def return_credit(edge: tuple[str, str], vc: int) -> None:
+    def return_credit(edge: tuple[str, str], vc: int, token: SlotToken | None = None) -> None:
         nonlocal credits_returned, reverse_credit_events, max_reverse_credit_inflight
         key = (edge, vc)
         if occupancy[key] <= 0:
             raise RuntimeError("credit return underflow")
-        if config.credit_return_latency_cycles == 0:
+        if config.buffer_allocation_mode == "router_wide":
+            if token is None:
+                raise RuntimeError("router-wide credit return missing slot token")
+            if config.credit_return_latency_cycles == 0:
+                router_wide_ledgers[edge[1]].acknowledge_credit(token)
+            else:
+                heappush(credit_events, (cycle + config.credit_return_latency_cycles, next(serial), edge, vc, token))
+                reverse_credit_events += 1
+                max_reverse_credit_inflight = max(max_reverse_credit_inflight, len(credit_events))
+                return
+        elif config.credit_return_latency_cycles == 0:
             occupancy[key] -= 1
             credits_returned += 1
             return
-        heappush(
-            credit_events,
-            (cycle + config.credit_return_latency_cycles, next(serial), edge, vc),
-        )
+        else:
+            heappush(credit_events, (cycle + config.credit_return_latency_cycles, next(serial), edge, vc))
         reverse_credit_events += 1
         max_reverse_credit_inflight = max(
             max_reverse_credit_inflight, len(credit_events)
@@ -266,8 +286,14 @@ def simulate_vc_router(
 
         # Reverse credits restore sender capacity only when their return event arrives.
         while credit_events and credit_events[0][0] <= cycle:
-            _, _, edge, vc = heappop(credit_events)
-            occupancy[(edge, vc)] -= 1
+            credit_event = heappop(credit_events)
+            _, _, edge, vc, *token_data = credit_event
+            if config.buffer_allocation_mode == "router_wide":
+                if len(token_data) != 1:
+                    raise RuntimeError("router-wide reverse credit missing slot token")
+                router_wide_ledgers[edge[1]].acknowledge_credit(token_data[0])
+            else:
+                occupancy[(edge, vc)] -= 1
             credits_returned += 1
             check_credit_pipeline()
 
@@ -282,6 +308,12 @@ def simulate_vc_router(
                 continue
             packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
             destination = edge[1]
+            wide_key = (edge, vc, packet_id, flit_index)
+            wide_token = router_wide_tokens.get(wide_key)
+            if config.buffer_allocation_mode == "router_wide":
+                if wide_token is None:
+                    raise RuntimeError("router-wide forward arrival missing slot token")
+                router_wide_ledgers[destination].arrive(wide_token)
             if hop == len(route) - 2:
                 if flit_index != next_flit_to_deliver[packet_id]:
                     raise RuntimeError(
@@ -293,7 +325,10 @@ def simulate_vc_router(
                 delivered += 1
                 packet_done[packet_id].append(cycle)
                 packet_first_arrival.setdefault(packet_id, cycle)
-                return_credit(edge, vc)
+                if config.buffer_allocation_mode == "router_wide":
+                    router_wide_ledgers[destination].consume(wide_token)
+                    del router_wide_tokens[wide_key]
+                return_credit(edge, vc, wide_token)
                 # A destination consumes the flit at arrival, so its tail
                 # releases the VC immediately (there is no router input queue).
                 if kind in ("tail", "single"):
@@ -363,6 +398,7 @@ def simulate_vc_router(
 
             selected = None
             selected_vc = None
+            selected_wide_token: SlotToken | None = None
             for input_key, flit in ordered:
                 packet_id, _, kind, route, hop, _, _ = flit
                 if input_key[1] != "LOCAL":
@@ -396,7 +432,10 @@ def simulate_vc_router(
                     vc = leases.get(lease_key)
                     if vc is None:
                         raise RuntimeError("body/tail flit has no downstream VC lease")
-                if config.buffer_allocation_mode == "fixed":
+                if config.buffer_allocation_mode == "router_wide":
+                    token = router_wide_ledgers[dst].reserve_forward((src, vc), packet_id, flit[1])
+                    has_capacity = token is not None
+                elif config.buffer_allocation_mode == "fixed":
                     has_capacity = occupancy[(edge, vc)] < config.input_buffer_depth
                 else:
                     bank_count = 1 if config.buffer_allocation_mode == "shared" else config.buffer_bank_count
@@ -419,6 +458,7 @@ def simulate_vc_router(
                     continue
                 selected = (input_key, flit)
                 selected_vc = vc
+                selected_wide_token = token if config.buffer_allocation_mode == "router_wide" else None
                 break
 
             if selected is None or selected_vc is None:
@@ -439,12 +479,19 @@ def simulate_vc_router(
                 bank_reads += 1
 
             # Returning the credit of the input VC as this router consumes it.
+            incoming_wide_token = None
             if input_key[1] != "LOCAL":
                 incoming_edge = (input_key[1], input_key[0])
                 credit_key = (incoming_edge, input_key[2])
                 if occupancy[credit_key] <= 0:
                     raise RuntimeError("input credit underflow")
-                return_credit(incoming_edge, input_key[2])
+                if config.buffer_allocation_mode == "router_wide":
+                    incoming_key = (incoming_edge, input_key[2], packet_id, flit_index)
+                    incoming_wide_token = router_wide_tokens.pop(incoming_key, None)
+                    if incoming_wide_token is None:
+                        raise RuntimeError("router-wide input consumption missing slot token")
+                    router_wide_ledgers[input_key[0]].consume(incoming_wide_token)
+                return_credit(incoming_edge, input_key[2], incoming_wide_token)
 
                 # The upstream-owned downstream VC remains leased until this
                 # packet's tail leaves the receiver input buffer. Releasing at
@@ -457,10 +504,16 @@ def simulate_vc_router(
                     del owners[owner_key]
                     del leases[(packet_id, incoming_edge)]
 
+            if config.buffer_allocation_mode == "router_wide":
+                if selected_wide_token is None:
+                    raise RuntimeError("router-wide output launch missing slot token")
+                router_wide_tokens[(edge, selected_vc, packet_id, flit_index)] = selected_wide_token
             occupancy[(edge, selected_vc)] += 1
             credits_reserved += 1
             max_occupancy = max(max_occupancy, occupancy[(edge, selected_vc)])
-            if config.buffer_allocation_mode == "fixed":
+            if config.buffer_allocation_mode == "router_wide":
+                within_capacity = True
+            elif config.buffer_allocation_mode == "fixed":
                 within_capacity = (
                     0 <= occupancy[(edge, selected_vc)] <= config.input_buffer_depth
                 )
@@ -511,6 +564,12 @@ def simulate_vc_router(
         )
     if owners or leases:
         raise RuntimeError("VC ownership leaked after all packets completed")
+    if config.buffer_allocation_mode == "router_wide":
+        if router_wide_tokens:
+            raise RuntimeError("router-wide slot-token map leaked after packet completion")
+        for ledger in router_wide_ledgers.values():
+            if ledger.snapshot()["occupied_slots"] != 0:
+                raise RuntimeError("router-wide buffer slots leaked after packet completion")
 
     packets = []
     for packet_id, demand in enumerate(demands):
@@ -603,6 +662,9 @@ def simulate_vc_router(
         "input_buffer_depth_per_vc": config.input_buffer_depth,
         "virtual_channels_per_directed_link": config.virtual_channels,
         "buffer_allocation_mode": config.buffer_allocation_mode,
+        "router_wide_router_count": len(router_wide_ledgers),
+        "router_wide_total_capacity_slots": sum(ledger.pool.capacity for ledger in router_wide_ledgers.values()),
+        "router_wide_free_slots_at_completion": sum(ledger.pool.free_count for ledger in router_wide_ledgers.values()),
         "shared_buffer_minimum_per_vc": (
             config.shared_buffer_minimum_per_vc
             if config.buffer_allocation_mode in {"shared", "banked"} else None
