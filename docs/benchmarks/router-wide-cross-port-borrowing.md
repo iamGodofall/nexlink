@@ -100,3 +100,22 @@ These checks validate fairness and the existence of a bank-port bottleneck;
 they do not establish that adding ports is free. Additional ports have
 implementation, area, wiring and power costs that this simulator does not
 estimate.
+
+
+## Dynamic multi-bank extension
+
+The packet-level simulator now supports multiple banks inside each router-wide
+pool. Capacity is distributed across the requested bank count, bounded by the
+router's available slots. Dynamic placement chooses a currently least-occupied
+bank with deterministic tie-breaking. The bank selected at reservation remains
+the bank charged for the slot's write and read service.
+
+A two-flow regression verifies that two simultaneous flows assigned to separate
+banks can progress with one read and one write port per bank without the
+single-bank conflicts observed in the one-bank control. The control and
+multi-bank cases both deliver all flits and conserve credits and slots.
+
+This establishes that bank partitioning can relieve a modeled port bottleneck
+when placement distributes concurrent requests. It does not establish that
+dynamic placement is optimal, nor does it account for physical bank distance,
+crossbar cost, arbitration delay, area, power or wiring.

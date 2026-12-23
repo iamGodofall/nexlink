@@ -32,10 +32,12 @@ This matches the aggregate slot budget of the fixed, shared-per-link and
 banked-per-link modes for the same topology and configuration. It does not
 mean that the same capacity is available at every individual input port.
 
-The router-wide pool uses one logical bank per router in this implementation.
-The simulator applies configured read/write port limits to that bank. More
-banks, bank placement, and physically realistic SRAM macros remain future
-experiments.
+The router-wide pool can be partitioned into one or more logical banks per
+router. The effective bank count is bounded by the router's slot capacity;
+capacity is distributed as evenly as possible. The current simulator uses
+deterministic least-occupied-bank placement and applies read/write port limits
+per allocated bank. This is still a logical service model, not a physical SRAM
+macro or placement model.
 
 ## Per-flit lifecycle
 
@@ -119,8 +121,11 @@ The packet-level tests now also cover:
 - A single router-wide bank with one read and one write port: concurrent
   multi-input arrivals and departures produce observable read/write stalls.
 - Increasing that bank to two read and two write ports removes those modeled
-  stalls for the same test traffic; all flits still deliver and all credits and
-  slots are conserved.
+  stalls for the same test traffic.
+- Dynamic placement across two router-wide banks can place simultaneous flows
+  in different banks, avoiding the tested single-bank read/write conflicts
+  while retaining one read and one write port per bank.
+- All configurations deliver all flits and conserve credits and slot tokens.
 - CLI dispatch of the router-wide allocation mode.
 
 CI run #155 passed with 181 unit tests and deterministic smoke experiments.
@@ -129,7 +134,8 @@ CI run #155 passed with 181 unit tests and deterministic smoke experiments.
 
 1. Challenge fairness with unequal, bursty and continuously backlogged flows;
    measure per-requester p50/p95/p99 wait, starvation and bounded service.
-2. Add multi-bank router-wide pools with explicit placement and arbitration.
-3. Compare dynamic guarantees, admission policies and allocator complexity.
-4. Sweep topology, traffic, depth, VCs, link latency and reverse-credit delay.
+2. Compare dynamic least-occupied placement against port-local, VC-interleaved
+   and XOR mappings under skewed and adversarial traffic.
+3. Measure bank utilization, conflicts, allocator delay and bounded wait.
+4. Compare dynamic guarantees, admission policies and allocator complexity.
 5. Add synthesis/FPGA/physical evidence only when an implementation exists.
