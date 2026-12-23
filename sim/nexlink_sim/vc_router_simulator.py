@@ -342,7 +342,7 @@ def simulate_vc_router(
             else:
                 if config.buffer_allocation_mode == "fixed":
                     write_bank = incoming_edge_index[(destination, edge)] * config.virtual_channels + vc
-                elif config.buffer_allocation_mode == "shared":
+                elif config.buffer_allocation_mode in {"shared", "router_wide"}:
                     write_bank = 0
                 else:
                     write_bank = (incoming_edge_index[(destination, edge)] + vc) % config.buffer_bank_count
@@ -407,7 +407,7 @@ def simulate_vc_router(
                     incoming_edge = (input_key[1], input_key[0])
                     if config.buffer_allocation_mode == "fixed":
                         read_bank = incoming_edge_index[(src, incoming_edge)] * config.virtual_channels + input_key[2]
-                    elif config.buffer_allocation_mode == "shared":
+                    elif config.buffer_allocation_mode in {"shared", "router_wide"}:
                         read_bank = 0
                     else:
                         read_bank = (incoming_edge_index[(src, incoming_edge)] + input_key[2]) % config.buffer_bank_count
@@ -473,7 +473,7 @@ def simulate_vc_router(
                 incoming_edge = (input_key[1], input_key[0])
                 if config.buffer_allocation_mode == "fixed":
                     read_bank = incoming_edge_index[(input_key[0], incoming_edge)] * config.virtual_channels + input_key[2]
-                elif config.buffer_allocation_mode == "shared":
+                elif config.buffer_allocation_mode in {"shared", "router_wide"}:
                     read_bank = 0
                 else:
                     read_bank = (incoming_edge_index[(input_key[0], incoming_edge)] + input_key[2]) % config.buffer_bank_count
@@ -677,7 +677,7 @@ def simulate_vc_router(
             if config.buffer_allocation_mode in {"shared", "banked"} else None
         ),
         "buffer_bank_count": (
-            1 if config.buffer_allocation_mode == "shared"
+            1 if config.buffer_allocation_mode in {"shared", "router_wide"}
             else config.buffer_bank_count if config.buffer_allocation_mode == "banked"
             else None
         ),
