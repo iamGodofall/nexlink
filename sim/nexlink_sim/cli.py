@@ -22,7 +22,7 @@ def main() -> None:
     parser.add_argument("--buffer-depth", type=int, default=4, help="receiver input slots per virtual channel")
     parser.add_argument("--virtual-channels", type=int, default=2, help="vc-router model: downstream virtual channels per directed link")
     parser.add_argument("--buffer-allocation-mode", choices=("fixed", "shared", "banked", "router_wide"), default="fixed", help="vc-router receiver-buffer allocation policy")
-    parser.add_argument("--buffer-bank-count", type=int, default=2, help="banked/router buffer bank count where applicable")
+    parser.add_argument("--buffer-bank-count", type=int, default=2, help="bank count for banked per-link mode")
     parser.add_argument("--shared-buffer-minimum-per-vc", type=int, default=1, help="protected minimum slots per input VC requester")
     parser.add_argument("--topology", choices=("ring", "mesh", "torus", "fully-connected"), default="ring")
     parser.add_argument("--nodes", type=int, default=4, help="node count (ring/fully-connected) or square side (mesh/torus)")

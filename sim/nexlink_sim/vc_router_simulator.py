@@ -698,7 +698,7 @@ def simulate_vc_router(
             "credit_return_latency_cycles": config.credit_return_latency_cycles,
             "buffer_allocation_mode": config.buffer_allocation_mode,
             "shared_buffer_minimum_per_vc": config.shared_buffer_minimum_per_vc,
-            "buffer_bank_count": config.buffer_bank_count,
+            "buffer_bank_count": (1 if config.buffer_allocation_mode in {"shared", "router_wide"} else config.buffer_bank_count),
             "buffer_bank_read_ports": config.buffer_bank_read_ports,
             "buffer_bank_write_ports": config.buffer_bank_write_ports,
             "bank_read_mapping": (

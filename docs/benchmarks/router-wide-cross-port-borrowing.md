@@ -33,12 +33,12 @@ two-bank per directed link, and one-bank-per-router router-wide sharing.
 
 ## Observed results
 
-<escape>| Allocation mode | Completion cycle | Throughput (flits/cycle) | Max occupancy of one VC requester | Credit stalls |
+| Allocation mode | Completion cycle | Throughput (flits/cycle) | Max occupancy of one VC requester | Credit stalls |
 |---|---:|---:|---:|---:|
 | Fixed | 58 | 0.2759 | 2 | 35 |
 | Shared per link | 43 | 0.3721 | 3 | 20 |
 | Banked per link (2 banks) | 58 | 0.2759 | 2 | 35 |
-| Router-wide | **23** | **0.6957** | **7** | **0** |</escape>
+| Router-wide | **23** | **0.6957** | **7** | **0** |
 
 All modes delivered all 16 flits and passed the simulator's credit-pipeline
 conservation checks. The router-wide pool returned all slots to the free state.
