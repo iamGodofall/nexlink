@@ -59,6 +59,9 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                 grants = fairness["input_grants"]
                 self.assertGreater(fairness["max_intergrant_gap_cycles"], 0)
                 self.assertGreaterEqual(fairness["max_consecutive_eligible_wait_cycles"], 0)
+                self.assertTrue(all(
+                    value >= 0 for value in fairness["max_eligible_wait_by_input"].values()
+                ))
                 self.assertEqual(
                     set(fairness["max_eligible_wait_by_input"]), set(grants)
                 )

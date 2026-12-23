@@ -508,10 +508,7 @@ def simulate_vc_router(
                 selected_wide_token = token if config.buffer_allocation_mode == "router_wide" else None
                 break
 
-            if selected is None or selected_vc is None:
-                continue
-
-            selected_input_key = input_key if selected is not None else None
+            selected_input_key = selected[0] if selected is not None else None
             for candidate_key in candidate_keys:
                 wait_key = (edge, candidate_key)
                 if candidate_key == selected_input_key:
@@ -522,6 +519,12 @@ def simulate_vc_router(
                         max_eligible_wait_by_input[wait_key],
                         eligible_wait_streaks[wait_key],
                     )
+
+            # Count a cycle even when every ready candidate is blocked by a
+            # bank, VC lease, or downstream credit. These are service waits,
+            # not arbitration wins; the metric is eligibility-to-grant delay.
+            if selected is None or selected_vc is None:
+                continue
 
             input_key, flit = selected
             packet_id, flit_index, kind, route, hop, sequence_id, _ = flit
