@@ -517,6 +517,50 @@ class IntegratedVCRouterTests(unittest.TestCase):
             self.assertEqual(result["router_wide_free_slots_at_completion"],
                              result["router_wide_total_capacity_slots"])
 
+
+    def test_router_wide_bank_mapping_policies_expose_port_conflicts(self):
+        graph = Topology("router-wide-bank-mapping-policies")
+        for left, right in (("a", "r"), ("b", "r"), ("r", "x"), ("r", "y")):
+            graph.add_edge(left, right)
+        demands = (Demand("a", "x", 8), Demand("b", "y", 8))
+        common = dict(
+            input_buffer_depth=2,
+            virtual_channels=2,
+            link_latency_cycles=2,
+            router_latency_cycles=0,
+            credit_return_latency_cycles=2,
+            buffer_allocation_mode="router_wide",
+            buffer_bank_count=2,
+            buffer_bank_read_ports=1,
+            buffer_bank_write_ports=1,
+            shared_buffer_minimum_per_vc=1,
+        )
+        results = {
+            mapping: simulate_vc_router(
+                graph, demands,
+                VCRouterConfig(**common, router_wide_bank_mapping=mapping),
+            )
+            for mapping in ("dynamic", "port_local", "vc_interleaved", "xor")
+        }
+        for result in results.values():
+            self.assertEqual(result["delivered_flits"], 16)
+            self.assertEqual(result["credits_reserved"], result["credits_returned"])
+            self.assertEqual(result["router_wide_free_slots_at_completion"],
+                             result["router_wide_total_capacity_slots"])
+        self.assertEqual(results["dynamic"]["bank_write_stalls"], 0)
+        self.assertEqual(results["dynamic"]["bank_read_stalls"], 0)
+        self.assertGreater(results["vc_interleaved"]["bank_write_stalls"], 0)
+        self.assertGreater(results["vc_interleaved"]["bank_read_stalls"], 0)
+        self.assertEqual(results["port_local"]["bank_write_stalls"], 0)
+        self.assertEqual(results["xor"]["bank_write_stalls"], 0)
+
+    def test_router_wide_bank_mapping_rejects_unknown_policy(self):
+        with self.assertRaises(ValueError):
+            VCRouterConfig(
+                buffer_allocation_mode="router_wide",
+                router_wide_bank_mapping="random",
+            )
+
     def test_invalid_buffer_allocation_mode_and_guarantee_are_rejected(self):
         with self.assertRaises(ValueError):
             VCRouterConfig(buffer_allocation_mode="unbounded")

@@ -23,6 +23,7 @@ def main() -> None:
     parser.add_argument("--virtual-channels", type=int, default=2, help="vc-router model: downstream virtual channels per directed link")
     parser.add_argument("--buffer-allocation-mode", choices=("fixed", "shared", "banked", "router_wide"), default="fixed", help="vc-router receiver-buffer allocation policy")
     parser.add_argument("--buffer-bank-count", type=int, default=2, help="bank count for banked per-link or router-wide mode")
+    parser.add_argument("--router-wide-bank-mapping", choices=("dynamic", "port_local", "vc_interleaved", "xor"), default="dynamic", help="router-wide slot-to-bank placement policy")
     parser.add_argument("--shared-buffer-minimum-per-vc", type=int, default=1, help="protected minimum slots per input VC requester")
     parser.add_argument("--topology", choices=("ring", "mesh", "torus", "fully-connected"), default="ring")
     parser.add_argument("--nodes", type=int, default=4, help="node count (ring/fully-connected) or square side (mesh/torus)")
@@ -84,6 +85,7 @@ def main() -> None:
                 args.credit_return_latency,
                 buffer_allocation_mode=args.buffer_allocation_mode,
                 buffer_bank_count=args.buffer_bank_count,
+                router_wide_bank_mapping=args.router_wide_bank_mapping,
                 shared_buffer_minimum_per_vc=args.shared_buffer_minimum_per_vc,
             ),
         )

@@ -29,6 +29,7 @@ class VCRouterConfig:
     buffer_allocation_mode: str = "fixed"
     shared_buffer_minimum_per_vc: int = 1
     buffer_bank_count: int = 2
+    router_wide_bank_mapping: str = "dynamic"
     buffer_bank_read_ports: int = 1
     buffer_bank_write_ports: int = 1
 
@@ -51,6 +52,9 @@ class VCRouterConfig:
                 or isinstance(self.buffer_bank_count, bool)
                 or self.buffer_bank_count < 1):
             raise ValueError("router-wide buffer_bank_count must be a positive integer")
+        if self.buffer_allocation_mode == "router_wide" and self.router_wide_bank_mapping not in {
+                "dynamic", "port_local", "vc_interleaved", "xor"}:
+            raise ValueError("unsupported router-wide bank mapping")
         if (not isinstance(self.buffer_bank_read_ports, int)
                 or isinstance(self.buffer_bank_read_ports, bool)
                 or self.buffer_bank_read_ports < 1):
@@ -247,7 +251,7 @@ def simulate_vc_router(
             pool = RouterWideBufferPool(
                 requesters=requesters, bank_capacities=bank_capacities,
                 guarantees=(config.shared_buffer_minimum_per_vc,) * len(requesters),
-                mapping="dynamic",
+                mapping=config.router_wide_bank_mapping,
             )
             router_wide_ledgers[router] = RouterWidePipelineLedger(pool, credit_depth=capacity)
             router_wide_bank_counts[router] = bank_count
