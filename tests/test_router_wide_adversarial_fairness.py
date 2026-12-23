@@ -169,5 +169,105 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
         self.assertLess(longest["bank_write_stalls"], rr["bank_write_stalls"])
 
 
+    def test_arbitration_policies_across_distinct_contention_regimes(self):
+        graph = Topology("router-wide-arbitration-regime-matrix")
+        for source in ("a", "b", "c", "d"):
+            graph.add_edge(source, "r")
+        graph.add_edge("r", "sink")
+
+        # Each case changes the offered-load shape. The policy comparison
+        # within a case keeps topology, traffic, buffer capacity and timing
+        # identical; cases deliberately vary bank service constraints too.
+        cases = (
+            {
+                "name": "equal_simultaneous",
+                "demands": tuple(Demand(s, "sink", 12, release_cycle=0)
+                                 for s in ("a", "b", "c", "d")),
+                "offered": {"a": 12, "b": 12, "c": 12, "d": 12},
+                "banks": 4, "read_ports": 1, "write_ports": 1,
+                "link_latency": 1, "credit_latency": 1,
+            },
+            {
+                "name": "severe_size_skew",
+                "demands": (
+                    Demand("a", "sink", 48, release_cycle=0),
+                    Demand("b", "sink", 4, release_cycle=0),
+                    Demand("c", "sink", 4, release_cycle=0),
+                    Demand("d", "sink", 4, release_cycle=0),
+                ),
+                "offered": {"a": 48, "b": 4, "c": 4, "d": 4},
+                "banks": 2, "read_ports": 1, "write_ports": 1,
+                "link_latency": 2, "credit_latency": 2,
+            },
+            {
+                "name": "staggered_bursts",
+                "demands": (
+                    Demand("a", "sink", 20, release_cycle=0),
+                    Demand("b", "sink", 12, release_cycle=2),
+                    Demand("c", "sink", 8, release_cycle=2),
+                    Demand("d", "sink", 4, release_cycle=9),
+                ),
+                "offered": {"a": 20, "b": 12, "c": 8, "d": 4},
+                "banks": 4, "read_ports": 2, "write_ports": 1,
+                "link_latency": 1, "credit_latency": 3,
+            },
+            {
+                "name": "late_competing_wave",
+                "demands": tuple(Demand(s, "sink", 10, release_cycle=release)
+                                 for s, release in zip(("a", "b", "c", "d"), (0, 5, 10, 15))),
+                "offered": {"a": 10, "b": 10, "c": 10, "d": 10},
+                "banks": 2, "read_ports": 2, "write_ports": 2,
+                "link_latency": 3, "credit_latency": 1,
+            },
+        )
+        policies = ("round_robin", "oldest_ready", "longest_wait")
+        for case in cases:
+            for policy in policies:
+                with self.subTest(case=case["name"], arbitration=policy):
+                    config = VCRouterConfig(
+                        input_buffer_depth=4,
+                        virtual_channels=4,
+                        link_latency_cycles=case["link_latency"],
+                        router_latency_cycles=0,
+                        credit_return_latency_cycles=case["credit_latency"],
+                        buffer_allocation_mode="router_wide",
+                        shared_buffer_minimum_per_vc=1,
+                        buffer_bank_count=case["banks"],
+                        router_wide_bank_mapping="dynamic",
+                        buffer_bank_read_ports=case["read_ports"],
+                        buffer_bank_write_ports=case["write_ports"],
+                        arbitration_policy=policy,
+                    )
+                    result = simulate_vc_router(graph, case["demands"], config)
+                    self.assertEqual(result["delivered_flits"], sum(case["offered"].values()))
+                    self.assertEqual(result["packet_flit_order"], "passed")
+                    self.assertEqual(result["credit_conservation"], "passed")
+                    self.assertEqual(result["credit_pipeline_invariant"], "passed")
+                    self.assertEqual(result["outstanding_credits"], 0)
+                    self.assertEqual(result["vc_ownership"], "all_released")
+                    self.assertEqual(
+                        result["router_wide_free_slots_at_completion"],
+                        result["router_wide_total_capacity_slots"],
+                    )
+                    fairness = result["output_fairness"]["r->sink"]
+                    by_source = {source: 0 for source in case["offered"]}
+                    for input_key, grants in fairness["input_grants"].items():
+                        by_source[input_key.split(":")[1]] += grants
+                    self.assertEqual(by_source, case["offered"])
+                    for contender, eligible in fairness["eligible_cycles_by_input"].items():
+                        outcomes = fairness["service_outcome_cycles_by_input"][contender]
+                        self.assertEqual(sum(outcomes.values()), eligible)
+                    print("NEXLINK_ARBITRATION_REGIME", case["name"], policy, {
+                        "makespan_cycles": result["makespan_cycles"],
+                        "throughput_flits_per_cycle": result["throughput_flits_per_cycle"],
+                        "max_intergrant_gap_cycles": fairness["max_intergrant_gap_cycles"],
+                        "max_eligible_wait_cycles": fairness["max_consecutive_eligible_wait_cycles"],
+                        "bank_read_stalls": result["bank_read_stalls"],
+                        "bank_write_stalls": result["bank_write_stalls"],
+                        "credit_stalls": result["credit_stalls"],
+                    })
+
+
+
 if __name__ == "__main__":
     unittest.main()

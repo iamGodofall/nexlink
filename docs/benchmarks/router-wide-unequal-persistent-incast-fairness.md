@@ -141,3 +141,25 @@ This is a single synthetic topology/workload and one deterministic bank
 mapping. It does not establish a general performance win, a hardware advantage,
 or starvation freedom. Round-robin remains the default until a broader
 workload matrix shows robust improvements without regressions.
+
+
+## Expanded arbitration regime matrix
+
+CI #176 adds a matched three-policy comparison across four additional
+synthetic contention regimes: equal simultaneous flows, severe packet-size
+skew, staggered bursts, and late-arriving competing waves. The matrix also
+varies bank count, bank read/write port counts, forward-link latency and
+reverse-credit latency between cases. Within each case, all three arbitration
+policies receive identical conditions.
+
+Every run checks full flit delivery and order, credit and pipeline
+conservation, complete VC release, router-wide slot reclamation, exact
+per-source grant totals, and eligible-cycle/service-outcome accounting. It
+emits makespan, throughput, inter-grant gap, eligible-wait, bank stalls and
+credit stalls for comparison.
+
+The matrix is a robustness screen, not a random or exhaustive exploration.
+It deliberately does not assert that one policy wins: the measurements must
+show whether an advantage persists, disappears, or reverses across regimes.
+All cases are single-output incast workloads and do not establish multi-hop
+fairness or a formal starvation bound.
