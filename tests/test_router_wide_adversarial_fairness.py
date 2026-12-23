@@ -55,7 +55,12 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                 self.assertEqual(result["credit_pipeline_invariant"], "passed")
                 self.assertEqual(result["outstanding_credits"], 0)
                 self.assertEqual(result["vc_ownership"], "all_released")
-                grants = result["output_fairness"]["r->sink"]["input_grants"]
+                fairness = result["output_fairness"]["r->sink"]
+                grants = fairness["input_grants"]
+                self.assertGreater(fairness["max_intergrant_gap_cycles"], 0)
+                self.assertEqual(
+                    set(fairness["grant_cycles_by_input"]), set(grants)
+                )
                 by_source = {source: 0 for source in offered}
                 for input_key, count in grants.items():
                     source = input_key.split(":")[1]
@@ -71,6 +76,7 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                     "throughput_flits_per_cycle": result["throughput_flits_per_cycle"],
                     "offered_flits": offered,
                     "output_grants_by_source": by_source,
+                    "max_intergrant_gap_cycles": fairness["max_intergrant_gap_cycles"],
                     "credit_stalls": result["credit_stalls"],
                     "bank_read_stalls": result["bank_read_stalls"],
                     "bank_write_stalls": result["bank_write_stalls"],
