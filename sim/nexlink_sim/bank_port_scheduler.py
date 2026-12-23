@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 Operation = Literal["read", "write"]
+Requester = tuple[str, int]
 
 
 @dataclass(frozen=True)
@@ -17,7 +18,7 @@ class BankRequest:
     request_id: str
     bank: int
     operation: Operation
-    requester: tuple[str, int]
+    requester: Requester
 
 
 @dataclass(frozen=True)
@@ -30,19 +31,13 @@ class BankServiceResult:
 class BankPortScheduler:
     """Per-bank FIFO service with explicit single- or dual-direction ports.
 
-    With shared_ports configured, reads and writes compete for the same
-    per-bank ports. Otherwise, read_ports and write_ports are independent,
-    permitting simultaneous read/write only when both have capacity.
+    Shared ports use one FIFO. Independent read/write ports use separate FIFOs,
+    preserving FIFO order within each operation class and preventing a
+    continuously busy write queue from starving reads (or vice versa).
     """
 
-    def __init__(
-        self,
-        *,
-        bank_count: int,
-        read_ports: int = 1,
-        write_ports: int = 1,
-        shared_ports: int | None = None,
-    ) -> None:
+    def __init__(self, *, bank_count: int, read_ports: int = 1,
+                 write_ports: int = 1, shared_ports: int | None = None) -> None:
         values = (bank_count, read_ports, write_ports)
         if any(not isinstance(value, int) or isinstance(value, bool) for value in values):
             raise ValueError("bank and port counts must be integers")
@@ -59,8 +54,11 @@ class BankPortScheduler:
         self.read_ports = read_ports
         self.write_ports = write_ports
         self.shared_ports = shared_ports
-        self._queues = [deque() for _ in range(bank_count)]
+        self._shared = [deque() for _ in range(bank_count)]
+        self._reads = [deque() for _ in range(bank_count)]
+        self._writes = [deque() for _ in range(bank_count)]
         self._pending_ids: set[str] = set()
+        self._sequence = 0
         self._cycle = 0
 
     @property
@@ -68,56 +66,62 @@ class BankPortScheduler:
         return self._cycle
 
     def pending(self, bank: int | None = None) -> tuple[BankRequest, ...]:
+        banks = range(self.bank_count) if bank is None else (bank,)
         if bank is not None:
             self._check_bank(bank)
-            return tuple(self._queues[bank])
-        return tuple(request for queue in self._queues for request in queue)
+        entries = []
+        for index in banks:
+            queues = ((self._shared[index],) if self.shared_ports is not None
+                      else (self._reads[index], self._writes[index]))
+            for queue in queues:
+                entries.extend(queue)
+        entries.sort(key=lambda item: item[0])
+        return tuple(request for _, request in entries)
 
     def submit(self, request: BankRequest) -> None:
         self._check_bank(request.bank)
         if request.operation not in {"read", "write"}:
             raise ValueError("operation must be read or write")
-        if not request.request_id:
-            raise ValueError("request_id must be nonempty")
+        if not isinstance(request.request_id, str) or not request.request_id:
+            raise ValueError("request_id must be a nonempty string")
+        requester = request.requester
+        if (not isinstance(requester, tuple) or len(requester) != 2
+                or not isinstance(requester[0], str) or not requester[0]
+                or not isinstance(requester[1], int) or isinstance(requester[1], bool)
+                or requester[1] < 0):
+            raise ValueError("requester must be a (nonempty port, nonnegative VC) tuple")
         if request.request_id in self._pending_ids:
             raise ValueError("duplicate pending request_id")
-        self._queues[request.bank].append(request)
+        entry = (self._sequence, request)
+        self._sequence += 1
+        if self.shared_ports is not None:
+            self._shared[request.bank].append(entry)
+        elif request.operation == "read":
+            self._reads[request.bank].append(entry)
+        else:
+            self._writes[request.bank].append(entry)
         self._pending_ids.add(request.request_id)
 
     def tick(self) -> BankServiceResult:
-        granted: list[BankRequest] = []
-        for bank, queue in enumerate(self._queues):
+        granted = []
+        for bank in range(self.bank_count):
             if self.shared_ports is not None:
+                queue = self._shared[bank]
                 for _ in range(min(self.shared_ports, len(queue))):
-                    request = queue.popleft()
+                    _, request = queue.popleft()
                     granted.append(request)
                     self._pending_ids.remove(request.request_id)
                 continue
-
-            reads = 0
-            writes = 0
-            retained = deque()
-            while queue:
-                request = queue.popleft()
-                if request.operation == "read" and reads < self.read_ports:
-                    reads += 1
+            for queue, limit in ((self._reads[bank], self.read_ports),
+                                 (self._writes[bank], self.write_ports)):
+                for _ in range(min(limit, len(queue))):
+                    _, request = queue.popleft()
                     granted.append(request)
                     self._pending_ids.remove(request.request_id)
-                elif request.operation == "write" and writes < self.write_ports:
-                    writes += 1
-                    granted.append(request)
-                    self._pending_ids.remove(request.request_id)
-                else:
-                    retained.append(request)
-            self._queues[bank] = retained
-
         self._cycle += 1
-        return BankServiceResult(
-            cycle=self._cycle,
-            granted=tuple(granted),
-            pending=self.pending(),
-        )
+        return BankServiceResult(self._cycle, tuple(granted), self.pending())
 
     def _check_bank(self, bank: int) -> None:
-        if not isinstance(bank, int) or isinstance(bank, bool) or not 0 <= bank < self.bank_count:
+        if (not isinstance(bank, int) or isinstance(bank, bool)
+                or not 0 <= bank < self.bank_count):
             raise ValueError("bank index outside scheduler")
