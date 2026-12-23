@@ -33,14 +33,19 @@ For every allocation mode:
 
 The simulator records every output grant cycle per input queue and reports
 the largest interval between consecutive grants (`max_intergrant_gap_cycles`).
-It now also tracks each ready input queue's consecutive cycles in the candidate
-set for an output without receiving that output's grant
-(`max_consecutive_eligible_wait_cycles`, with per-input breakdown). A queue
-that is not ready for that output is not counted as continuously eligible;
-bank, VC-allocation and credit blocking still count as waiting because the
-queue remains a ready candidate but cannot win a grant. This is a simulator
-observation under the modeled arbitration/resource rules, not a formal
-worst-case bound for arbitrary traffic.
+It also tracks consecutive ready-candidate cycles without a grant
+(`max_consecutive_eligible_wait_cycles`, with per-input breakdown).
+
+For every candidate on every cycle, the simulator now records exactly one
+service outcome and exposes per-contender eligible-cycle totals plus outcome
+counts. Outcomes distinguish a bank read-port block, unavailable downstream
+VC, downstream credit/buffer-capacity block, a grant, and
+`not_examined_after_grant`. The last category is intentionally conservative:
+once the first grant consumes resources, later candidates are not probed, so
+the simulator does not pretend to know whether they would independently have
+been resource-blocked. Tests require the outcome counts to sum exactly to each
+contender's eligible cycles. These are measured simulator observations, not a
+formal worst-case bound for arbitrary traffic.
 
 ## Interpretation and limits
 

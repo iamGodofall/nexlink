@@ -68,6 +68,24 @@ class RouterWideAdversarialFairnessTests(unittest.TestCase):
                 self.assertEqual(
                     set(fairness["grant_cycles_by_input"]), set(grants)
                 )
+                self.assertEqual(
+                    set(fairness["eligible_cycles_by_input"]), set(grants)
+                )
+                self.assertEqual(
+                    set(fairness["service_outcome_cycles_by_input"]), set(grants)
+                )
+                for contender, eligible_cycles in fairness["eligible_cycles_by_input"].items():
+                    outcomes = fairness["service_outcome_cycles_by_input"][contender]
+                    self.assertEqual(sum(outcomes.values()), eligible_cycles)
+                    self.assertGreater(eligible_cycles, 0)
+                    self.assertGreaterEqual(outcomes.get("granted", 0), 0)
+                    self.assertTrue(set(outcomes).issubset({
+                        "bank_read_port",
+                        "downstream_vc_unavailable",
+                        "downstream_credit_or_buffer_capacity",
+                        "granted",
+                        "not_examined_after_grant",
+                    }))
                 by_source = {source: 0 for source in offered}
                 for input_key, count in grants.items():
                     source = input_key.split(":")[1]

@@ -202,6 +202,10 @@ def simulate_vc_router(
     # resets the streak; bank/VC/credit blocking remains visible as waiting.
     eligible_wait_streaks: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
     max_eligible_wait_by_input: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
+    eligible_cycles_by_input: dict[tuple[tuple[str, str], tuple[str, str, int]], int] = defaultdict(int)
+    service_outcomes_by_input: dict[
+        tuple[tuple[str, str], tuple[str, str, int]], dict[str, int]
+    ] = defaultdict(lambda: defaultdict(int))
     packet_first_arrival: dict[int, int] = {}
 
     pending_packets = sorted((d.release_cycle, i) for i, d in enumerate(demands))
@@ -439,7 +443,9 @@ def simulate_vc_router(
             selected = None
             selected_vc = None
             selected_wide_token: SlotToken | None = None
-            for input_key, flit in ordered:
+            selected_order_index: int | None = None
+            outcomes_this_cycle: dict[tuple[str, str, int], str] = {}
+            for order_index, (input_key, flit) in enumerate(ordered):
                 packet_id, _, kind, route, hop, _, _ = flit
                 if input_key[1] != "LOCAL":
                     incoming_edge = (input_key[1], input_key[0])
@@ -459,6 +465,7 @@ def simulate_vc_router(
                     read_key = (src, read_bank)
                     if bank_reads_this_cycle[read_key] >= config.buffer_bank_read_ports:
                         bank_read_stalls += 1
+                        outcomes_this_cycle[input_key] = "bank_read_port"
                         continue
                 lease_key = (packet_id, edge)
                 if kind in ("head", "single"):
@@ -471,6 +478,7 @@ def simulate_vc_router(
                         )
                         if vc is None:
                             vc_allocation_stalls += 1
+                            outcomes_this_cycle[input_key] = "downstream_vc_unavailable"
                             continue
                         owners[(edge, vc)] = packet_id
                         leases[lease_key] = vc
@@ -502,11 +510,27 @@ def simulate_vc_router(
                     has_capacity = free > 0 and free - 1 >= protected_for_others
                 if not has_capacity:
                     credit_stalls += 1
+                    outcomes_this_cycle[input_key] = "downstream_credit_or_buffer_capacity"
                     continue
                 selected = (input_key, flit)
                 selected_vc = vc
                 selected_wide_token = token if config.buffer_allocation_mode == "router_wide" else None
+                selected_order_index = order_index
+                outcomes_this_cycle[input_key] = "granted"
                 break
+
+            # Candidates after the first successful grant are deliberately
+            # labelled not_examined_after_grant: this simulator does not probe
+            # their independent resource readiness after consuming the winner's
+            # resources, so attributing a more specific cause would be invented.
+            for order_index, (candidate_key, _) in enumerate(ordered):
+                if candidate_key not in outcomes_this_cycle:
+                    if selected_order_index is None or order_index < selected_order_index:
+                        raise RuntimeError("eligible contender is missing a service outcome")
+                    outcomes_this_cycle[candidate_key] = "not_examined_after_grant"
+                outcome_key = (edge, candidate_key)
+                eligible_cycles_by_input[outcome_key] += 1
+                service_outcomes_by_input[outcome_key][outcomes_this_cycle[candidate_key]] += 1
 
             selected_input_key = selected[0] if selected is not None else None
             for candidate_key in candidate_keys:
@@ -703,6 +727,14 @@ def simulate_vc_router(
             "max_consecutive_eligible_wait_cycles": max_eligible_wait,
             "max_eligible_wait_by_input": {
                 f"{key[0]}:{key[1]}:vc{key[2]}": max_eligible_wait_by_input.get((edge, key), 0)
+                for key in contenders
+            },
+            "eligible_cycles_by_input": {
+                f"{key[0]}:{key[1]}:vc{key[2]}": eligible_cycles_by_input.get((edge, key), 0)
+                for key in contenders
+            },
+            "service_outcome_cycles_by_input": {
+                f"{key[0]}:{key[1]}:vc{key[2]}": dict(service_outcomes_by_input.get((edge, key), {}))
                 for key in contenders
             },
             "contending_input_queue_count": len(contenders),
