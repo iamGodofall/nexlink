@@ -364,6 +364,58 @@ class IntegratedVCRouterTests(unittest.TestCase):
         self.assertEqual(result["credits_reserved"], result["credits_returned"])
         self.assertEqual(result["router_wide_free_slots_at_completion"], 2)
 
+
+    def test_router_wide_pool_borrows_idle_input_port_capacity_at_equal_total_budget(self):
+        graph = Topology("router-wide-cross-port-borrowing")
+        for left, right in (
+            ("a", "r"), ("b", "r"), ("x", "r"),
+            ("r", "d"), ("y", "d"), ("z", "d"),
+        ):
+            graph.add_edge(left, right)
+        demand = (Demand("a", "d", 16),)
+        common = dict(
+            input_buffer_depth=2,
+            virtual_channels=2,
+            link_latency_cycles=3,
+            router_latency_cycles=0,
+            credit_return_latency_cycles=3,
+            shared_buffer_minimum_per_vc=1,
+        )
+        results = {
+            mode: simulate_vc_router(
+                graph,
+                demand,
+                VCRouterConfig(
+                    **common,
+                    buffer_allocation_mode=mode,
+                    buffer_bank_count=2,
+                ),
+            )
+            for mode in ("fixed", "shared", "banked", "router_wide")
+        }
+        directed_edge_count = sum(len(graph.adjacency[node]) for node in graph.nodes)
+        equal_network_capacity = (
+            directed_edge_count * common["input_buffer_depth"] * common["virtual_channels"]
+        )
+        wide = results["router_wide"]
+        self.assertEqual(wide["router_wide_total_capacity_slots"], equal_network_capacity)
+        self.assertEqual(wide["router_wide_free_slots_at_completion"], equal_network_capacity)
+        self.assertEqual(wide["delivered_flits"], 16)
+        self.assertEqual(wide["credits_reserved"], wide["credits_returned"])
+        self.assertEqual(wide["credit_pipeline_invariant"], "passed")
+        self.assertGreater(
+            wide["max_input_buffer_occupancy"],
+            results["shared"]["max_input_buffer_occupancy"],
+        )
+        self.assertLess(
+            wide["packets"][0]["completion_cycle"],
+            results["shared"]["packets"][0]["completion_cycle"],
+        )
+        for result in results.values():
+            self.assertEqual(result["delivered_flits"], 16)
+            self.assertEqual(result["credits_reserved"], result["credits_returned"])
+            self.assertEqual(result["credit_pipeline_invariant"], "passed")
+
     def test_invalid_buffer_allocation_mode_and_guarantee_are_rejected(self):
         with self.assertRaises(ValueError):
             VCRouterConfig(buffer_allocation_mode="unbounded")
