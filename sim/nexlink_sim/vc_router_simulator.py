@@ -683,8 +683,13 @@ def simulate_vc_router(
             else config.buffer_bank_count if config.buffer_allocation_mode == "banked"
             else None
         ),
+        "buffer_capacity_scope": (
+            "per_router_incoming_port_pool" if config.buffer_allocation_mode == "router_wide"
+            else "per_directed_link"
+        ),
         "buffer_capacity_slots_per_directed_link": (
-            config.input_buffer_depth * config.virtual_channels
+            None if config.buffer_allocation_mode == "router_wide"
+            else config.input_buffer_depth * config.virtual_channels
         ),
         "output_grants": {f"{a}->{b}": n for (a, b), n in sorted(grants_by_output.items())},
         "config": {
@@ -696,7 +701,12 @@ def simulate_vc_router(
             "buffer_bank_count": config.buffer_bank_count,
             "buffer_bank_read_ports": config.buffer_bank_read_ports,
             "buffer_bank_write_ports": config.buffer_bank_write_ports,
-            "bank_read_mapping": "router_wide_incoming_edge_and_vc_interleaving",
+            "bank_read_mapping": (
+                "single_router_wide_bank" if config.buffer_allocation_mode == "router_wide"
+                else "shared_single_bank" if config.buffer_allocation_mode == "shared"
+                else "fixed_per_input_vc_bank" if config.buffer_allocation_mode == "fixed"
+                else "router_wide_incoming_edge_and_vc_interleaving"
+            ),
             "buffer_capacity_slots_per_directed_link": (
                 config.input_buffer_depth * config.virtual_channels
             ),

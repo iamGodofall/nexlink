@@ -415,6 +415,16 @@ class IntegratedVCRouterTests(unittest.TestCase):
             self.assertEqual(result["delivered_flits"], 16)
             self.assertEqual(result["credits_reserved"], result["credits_returned"])
             self.assertEqual(result["credit_pipeline_invariant"], "passed")
+        print("ROUTER_WIDE_CROSS_PORT_BENCHMARK", {
+            mode: {
+                "completion_cycle": result["packets"][0]["completion_cycle"],
+                "max_vc_occupancy": result["max_input_buffer_occupancy"],
+                "credit_stalls": result["credit_stalls"],
+                "throughput_flits_per_cycle": result["throughput_flits_per_cycle"],
+                "p95_packet_latency_cycles": result["packet_latency_p95_cycles"],
+            }
+            for mode, result in results.items()
+        })
 
     def test_invalid_buffer_allocation_mode_and_guarantee_are_rejected(self):
         with self.assertRaises(ValueError):
