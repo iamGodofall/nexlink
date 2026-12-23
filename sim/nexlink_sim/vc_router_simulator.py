@@ -312,11 +312,11 @@ def simulate_vc_router(
             destination = edge[1]
             wide_key = (edge, vc, packet_id, flit_index)
             wide_token = router_wide_tokens.get(wide_key)
-            if config.buffer_allocation_mode == "router_wide":
-                if wide_token is None:
-                    raise RuntimeError("router-wide forward arrival missing slot token")
-                router_wide_ledgers[destination].arrive(wide_token)
+            if config.buffer_allocation_mode == "router_wide" and wide_token is None:
+                raise RuntimeError("router-wide forward arrival missing slot token")
             if hop == len(route) - 2:
+                if config.buffer_allocation_mode == "router_wide":
+                    router_wide_ledgers[destination].arrive(wide_token)
                 if flit_index != next_flit_to_deliver[packet_id]:
                     raise RuntimeError(
                         "packet flit order violated: "
@@ -354,6 +354,8 @@ def simulate_vc_router(
                     continue
                 bank_writes_this_cycle[write_key] += 1
                 bank_writes += 1
+                if config.buffer_allocation_mode == "router_wide":
+                    router_wide_ledgers[destination].arrive(wide_token)
                 input_key = (destination, edge[0], vc)
                 queues[input_key].append(
                     (packet_id, flit_index, kind, route, hop + 1,

@@ -312,7 +312,7 @@ class IntegratedVCRouterTests(unittest.TestCase):
         self.assertEqual(result["credits_returned"], 6)
         self.assertEqual(result["outstanding_credits"], 0)
         self.assertEqual(result["router_wide_router_count"], 2)
-        self.assertEqual(result["router_wide_total_capacity_slots"], 1)
+        self.assertEqual(result["router_wide_total_capacity_slots"], 2)
         self.assertEqual(result["router_wide_free_slots_at_completion"], 2)
         self.assertEqual(result["credit_pipeline_invariant"], "passed")
         self.assertEqual(result["vc_ownership"], "all_released")
@@ -362,7 +362,7 @@ class IntegratedVCRouterTests(unittest.TestCase):
         )
         self.assertEqual(result["delivered_flits"], 3)
         self.assertEqual(result["credits_reserved"], result["credits_returned"])
-        self.assertEqual(result["router_wide_free_slots_at_completion"], 1)
+        self.assertEqual(result["router_wide_free_slots_at_completion"], 2)
 
     def test_invalid_buffer_allocation_mode_and_guarantee_are_rejected(self):
         with self.assertRaises(ValueError):
