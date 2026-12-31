@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import unittest
 
 from nexlink_sim.multi_vc_model import build_multi_vc_model

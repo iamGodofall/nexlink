@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Deterministic undirected network topologies and shortest-path routing."""
 from __future__ import annotations
 

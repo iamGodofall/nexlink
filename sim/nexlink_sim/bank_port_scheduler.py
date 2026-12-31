@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Deterministic finite bank-port scheduler for router-wide buffer experiments.
 
 The scheduler models service bandwidth only. It does not model SRAM timing,

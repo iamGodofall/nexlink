@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Physarum-inspired conductance adaptation for network design experiments.
 
 This is a numerical research model, not a biological simulator. It repeatedly

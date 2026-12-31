@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 SILICONA (Pty) Ltd. NEXLINK, an open on-chip network by SILICONA.
+#
+# The entry and the exit of a node, for all time, for any router and any block.
+[tasks]
+free
+keep
+free3
+keep3
+cover
+[options]
+~cover: mode prove
+cover: mode cover
+cover: depth 20
+[engines]
+~cover: abc pdr
+cover: smtbmc bitwuzla
+[script]
+read_verilog -sv -formal -noautowire nx_node.sv nx_ports_props.sv
+keep: chparam -set KEEP 1 nx_ports_props
+free3: chparam -set VCS 3 -set D 3 nx_ports_props
+keep3: chparam -set VCS 3 -set D 3 -set KEEP 1 nx_ports_props
+prep -flatten -top nx_ports_props
+opt -full
+# a read outside an array gives an unknown value: let the solver choose it
+techmap t:$shiftx t:$shift t:$mod t:$modfloor %u %u %u
+opt -full
+setundef -anyseq
+[files]
+../rtl/nx_node.sv
+nx_ports_props.sv

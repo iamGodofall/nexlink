@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Minimal adaptive next-hop selection for congestion-aware routing experiments.
 
 This policy considers only distance-reducing (minimal) next hops. It scores

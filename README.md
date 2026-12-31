@@ -1,88 +1,89 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="brand/silicona-on-dark.svg"><img src="brand/silicona-on-light.svg" alt="SILICONA" width="300"></picture>
+
 # NEXLINK
 
-**An open compute-interconnect research programme by SILICONA.**
+**An open on-chip network by [SILICONA](https://silicona.dev).** It carries packets between the blocks of a chip. You get the
+circuit, the tests, the formal checks and the measured cost, and you can re-run every number on your own computer with free
+tools.
 
-NEXLINK investigates how heterogeneous compute fabrics can become more measurable, portable, efficient, and adaptable. The programme spans workload-aware fabric intelligence, reproducible architecture exploration, interoperability research, and—where evidence justifies it—new protocol, switch, link, and silicon technology.
+<p align="center"><img src="docs/images/grid.svg" alt="A 4 x 4 NEXLINK grid carrying packets" width="460"></p>
 
-NEXLINK is not defined by chasing or replacing a particular company or product. It is defined by pushing beyond the current state of the art and creating a better compute-fabric paradigm. Existing technologies are reference points and sources of lessons—not the boundaries of our ambition.
+<p align="center"><sub>Not an artist's impression: every dot is a flit crossing a real wire of the simulated circuit.
+<a href="hardware/examples/picture">Make your own.</a></sub></p>
 
-> **Research principle:** measure the system, not the marketing claim. Every performance statement must identify its workload, topology, configuration, measurement method, and evidence.
+## Try it
 
-## Status
+You need Linux and [Verilator 5](https://verilator.org). The [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) has it, and
+the tools for the formal checks as well.
 
-- **Phase:** Architecture research and specification
-- **Implementation:** Topology/load model, packet/flit simulators, finite-buffer credit model, integrated VC wormhole router, and packet-level router-wide shared-buffer mode (early research models)
-- **Hardware:** No NEXLINK silicon or validated physical link exists yet
-- **Benchmarks:** One controlled router-wide cross-port borrowing result is documented; no hardware or general product-performance claims have been established
+```
+git clone https://github.com/iamGodofall/nexlink && cd nexlink
+hardware/examples/hello/run.sh
+```
 
-NEXLINK is an ambitious research programme. The repository distinguishes proposals, hypotheses, simulations, synthesized results, and measured hardware results.
+Node 0 sends a word to the far corner of a 3 x 3 grid, one letter in each clock:
 
-## Mission
+```
+clock  8: node 8 received 'H'
+clock  9: node 8 received 'E'
+clock 10: node 8 received 'L'
+clock 11: node 8 received 'L'
+clock 12: node 8 received 'O'
+```
 
-**Go beyond everyone. Build what comes next.** NEXLINK exists to advance compute interconnect beyond today's architectural, physical, software and operational limits. We will study the best existing systems, challenge their assumptions, explore radically different approaches, and build a new standard of capability. The ambition is not to follow or chase an incumbent. It is to expand what is possible. Every claimed advance must still be demonstrated. See [the research and frontier thesis](docs/strategy/competitive-thesis.md).
+## Put it in your chip
 
-## Why NEXLINK should exist
+```systemverilog
+nx_mesh #(.COLS(4), .ROWS(4)) grid (
+    .clk, .rst,
+    // each block sends here ...
+    .in_valid, .in_ready, .in_tail, .in_data, .in_vc('0), .in_room(),
+    // ... and receives here
+    .out_valid, .out_ready, .out_tail, .out_data, .out_want('1), .out_vc(),
+    .strayed());
+```
 
-NEXLINK's research spans new fabric architectures, workload intelligence, routing and switching, collective computation, heterogeneous integration, physical links, system software and custom silicon. Simulation and reference tooling are instruments for discovering and validating the next architecture—not limits on the ultimate product.
+Every block gets two plain valid/ready streams. The lowest bits of a flit say where it goes; the rest is yours. Three
+SystemVerilog files, no dependencies: [hardware/rtl](hardware/rtl). The [hardware guide](hardware/README.md) has the details.
 
-NEXLINK will pursue advances in end-to-end application performance, cost per useful work, tail latency, resilience, scalability, programmability, energy efficiency, manufacturing feasibility and operational simplicity. We will measure against the strongest available baselines while refusing to let today's products define tomorrow's ceiling.
+## What you get
 
-## Research scope
+- **A router** with virtual channels, credits and fair turns. A flit leaves one clock after it arrives if nothing is in its way.
+- **A grid of any size**, with an entry and an exit for your block at every node.
+- **Two modes.** One carries the most. The other keeps packets in order and keeps requests out of the way of replies.
+- **Checks that hold for all time** for the router, the entry and the exit, for any traffic, at the sizes listed in the guide: no flit lost, doubled or changed, order kept inside a
+  packet, no send without a free slot, every queue gets its turn.
+- **A simulator in Python** for larger questions about topologies, buffers and routing: [sim](sim/README.md).
 
-- Endpoint architecture and device discovery
-- Packet and transaction formats
-- Addressing, ordering, flow control, and reliability
-- Topology, routing, switching, and congestion management
-- Collectives and optional in-network operations
-- Memory and synchronization semantics
-- Electrical, optical, and chiplet physical-link options
-- Software APIs, runtimes, simulation, and verification
-- Reproducible benchmarks and power/performance analysis
+## Re-run it yourself
 
-## Proposed layered architecture
+```
+hardware/check.sh quick       # hello, traffic, formal checks at small sizes: a few minutes
+hardware/check.sh full        # everything: up to an hour
+pip install .                 # the simulator, as nexlink-sim
+PYTHONPATH=sim python3 -m unittest discover -s tests
+```
 
-1. **Programming and runtime interface** — APIs and adapters for applications and accelerator software.
-2. **Transaction and fabric services** — messages, memory operations, ordering, synchronization, and collectives.
-3. **Transport and routing** — packetization, virtual channels, routing, flow control, and error handling.
-4. **Link adaptation** — link training, lane management, framing, and link-level reliability.
-5. **Physical layer** — replaceable electrical, optical, or package-level implementations.
+## What it is not, yet
 
-These boundaries are research proposals, not a frozen specification. See [the architecture overview](docs/architecture/overview.md).
+NEXLINK has been simulated, checked and synthesized. It has not been made into a chip, put on an FPGA or laid out, and nobody
+outside SILICONA has repeated the results. If you do, whatever comes out, please
+[tell us](https://github.com/iamGodofall/nexlink/issues). A result that proves us wrong is as welcome as one that does not.
 
-## Repository map
+## Join in
 
-- `docs/architecture/` — system architecture and design boundaries
-- `docs/protocol/` — protocol requirements and terminology
-- `docs/research/` — hypotheses, prior art, evidence policy, biological design principles, and positive geometry
-- `docs/benchmarks/` — workload definitions and measurement methodology
-- `docs/roadmap/` — staged engineering plan
-- `docs/strategy/` — customer value, competitive positioning, and falsification criteria
-- `sim/` — topology, traffic, packet/flit/buffered/VC-router simulation, adaptive routing primitives, channel-dependency analysis, and experiment CLI
-- `tests/` — deterministic model tests
-- `CONTRIBUTING.md` — contribution process
+Good places to begin: run a grid on an FPGA, add a wrapper for a bus you use, try another topology, or find traffic that hurts.
+Read [CONTRIBUTING.md](CONTRIBUTING.md), and see the [roadmap](docs/roadmap/README.md) and the
+[research programme](docs/programme.md) for where this is going.
 
-## Design principles
+## Licence and names
 
-- **Interoperability:** avoid unnecessary vendor lock-in.
-- **Layering:** keep protocol semantics independent from a particular PHY.
-- **Verifiability:** make correctness properties explicit and testable.
-- **Reproducibility:** publish configurations, seeds, scripts, and raw results.
-- **Honest performance:** compare documented baselines under equivalent conditions.
-- **Security:** define trust boundaries, isolation, authentication, and failure behavior.
-- **Practicality:** account for pin count, packaging, power, thermals, manufacturing, and software adoption.
+[Apache License 2.0](LICENSE): use it, change it and sell products with it. If you pass it on, include the licence and the [NOTICE](NOTICE), and mark
+the files that you changed.
+Does your work contain NEXLINK? You are welcome to [show it](TRADEMARKS.md):
 
-## What NEXLINK does not claim
+[![Built with NEXLINK by SILICONA](brand/built-with-nexlink.svg)](TRADEMARKS.md)
 
-NEXLINK does not currently claim NVLink-equivalent bandwidth, latency, power efficiency, interoperability, or hardware capability. Those are research targets, not present facts.
+SILICONA builds a platform on which AI proposes chip designs and real tools measure them. [silicona.dev](https://silicona.dev)
 
-## Getting involved
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md), then review the [roadmap](docs/roadmap/README.md) and open research questions.
-
-## Product identity
-
-NEXLINK is a SILICONA product initiative. The project aims to develop an open foundational architecture and ecosystem while allowing SILICONA to pursue compatible commercial implementations, integration, support, and silicon products under clearly documented terms.
-
-## Licensing
-
-The repository's software and documentation license must be read together with each file's notice. Hardware RTL, physical-design files, patents, trademarks, and separately distributed IP may require distinct explicit licensing decisions. Do not assume that a software license automatically covers all future hardware assets.
+*AI proposes. Tools measure. Verification decides. The engineer approves.*

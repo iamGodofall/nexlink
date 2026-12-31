@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Deterministic credit-window design-space sweeps for the integrated VC router.
 
 This module evaluates explicit simulator configurations. Its BDP value is a

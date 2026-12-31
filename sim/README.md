@@ -1,5 +1,7 @@
 # NEXLINK Simulation Workbench
 
+Install it with `pip install .` from the top folder and run `nexlink-sim --help`, or run it in place as shown below.
+
 The workbench is an executable, deterministic network-modeling environment.
 
 ## Models

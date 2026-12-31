@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Static channel-dependency analysis for minimal adaptive routing.
 
 A dependency A -> B means a packet may hold directed channel A while

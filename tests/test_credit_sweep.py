@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import unittest
 
 from nexlink_sim.credit_sweep import run_credit_sweep

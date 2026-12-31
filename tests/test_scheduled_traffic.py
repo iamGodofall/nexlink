@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import unittest
 from nexlink_sim.topology import Topology
 from nexlink_sim.traffic import Demand, burst, incast, periodic

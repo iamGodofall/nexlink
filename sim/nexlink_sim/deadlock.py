@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Channel-dependency analysis for candidate routing paths.
 
 A directed channel is an ordered physical hop (u, v). If a route uses

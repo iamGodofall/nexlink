@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 SILICONA (Pty) Ltd. NEXLINK, an open on-chip network by SILICONA.
+#
+# The route, for every grid of up to 256 x 256 nodes at once: a flit always gets nearer, stops at its receiver, and never uses a
+# link that comes before the last one in one fixed order. So the links can never wait for each other in a circle.
+[tasks]
+any
+[options]
+mode bmc
+depth 1
+[engines]
+smtbmc bitwuzla
+[script]
+read_verilog -sv -formal nx_node.sv nx_route_props.sv
+hierarchy -top nx_route_props
+prep -flatten -top nx_route_props
+[files]
+../rtl/nx_node.sv
+nx_route_props.sv

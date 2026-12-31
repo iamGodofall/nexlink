@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import unittest
 
 from nexlink_sim.routing import minimal_next_hops, select_minimal_next_hop

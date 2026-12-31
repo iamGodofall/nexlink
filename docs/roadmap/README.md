@@ -1,87 +1,112 @@
-# NEXLINK Engineering Roadmap
+# NEXLINK roadmap
 
-This roadmap is evidence-gated. A phase advances when its exit criteria are met, not merely when documents are written.
+A phase is finished when its result can be shown, not when its document is written. Phases may overlap: the router in phase 4 began
+early because a small working circuit teaches us things that a plan cannot. There are no dates here, because we would be guessing.
 
-## Phase 0 — Research foundation
-**Status:** In progress
-- [x] Establish project identity and scope
-- [x] Document initial layered architecture
-- [x] Record protocol requirements
-- [x] Define benchmark methodology
-- [x] Establish evidence and contribution standards
-- [ ] Complete versioned prior-art survey
-- [ ] Create requirements traceability matrix
+| Phase | In a sentence | State |
+| --- | --- | --- |
+| 0 | Set the scope, the requirements and the rules of evidence | in progress |
+| 0.5 | Map the field and talk to users | in progress |
+| 1 | Model networks and workloads | early models in [sim](../../sim/README.md) |
+| 2 | Design the protocol | to do; first [requirements](../protocol/requirements.md) written |
+| 3 | Simulate it packet by packet | early models in [sim](../../sim/README.md) |
+| 4 | Build it as a circuit | started: router and grid in [hardware](../../hardware/README.md) |
+| 5 | Run it on an FPGA | to do |
+| 6 | Silicon, partners and community | to do |
 
-**Exit:** reviewed scope, measurable requirements, explicit non-goals.
+## Phase 0: foundation
 
-## Phase 0.5 — Frontier mapping and real-world validation
-**Status:** In progress
-- [ ] Maintain a dated state-of-the-art map of NVLink/NVSwitch, UALink, Ultra Ethernet, CXL, PCIe, UCIe, optical interconnects, research prototypes and emerging architectures by layer and use case.
-- [ ] Interview prospective users in accelerator design, cloud/HPC operations, research, and system integration.
-- [ ] Identify one costly, repeated workload or operational problem with a budget owner.
-- [ ] Define a software-first pilot that can deliver value without NEXLINK silicon.
-- [ ] Establish measurable acceptance criteria and explicit kill/pivot thresholds.
-- [ ] Record standards licensing, patent, compliance, and access constraints before implementation.
+- [x] Project identity and scope
+- [x] First layered architecture
+- [x] Protocol requirements
+- [x] Method for benchmarks
+- [x] Rules for evidence and contributions
+- [ ] Complete, versioned survey of prior art
+- [ ] Table that links each requirement to its test
 
-**Exit:** a technically grounded frontier map, measurable system requirements, representative workloads, and reproducible experiments that identify opportunities to advance beyond current approaches.
+**Done when** the scope is reviewed, every requirement can be measured, and it is clear what we will not do.
 
-## Phase 1 — Workload and topology model
-- Define endpoint and workload models.
-- Implement deterministic topology representations.
-- Model link latency, bandwidth, buffering, and flow control.
-- Validate small cases analytically.
-- Produce reproducible baseline reports.
+## Phase 0.5: the field and its users
 
-**Exit:** simulator outputs match analytical expectations for controlled cases.
+- [ ] Keep a dated map of today's systems, standards, optical links and research prototypes, by level and by use
+- [ ] Talk to people who design accelerators, run cloud and high-performance systems, do research and integrate systems
+- [ ] Find one costly problem that keeps coming back, with someone who has the budget to solve it
+- [ ] Define a pilot in software that is useful without NEXLINK silicon
+- [ ] Set measurable goals, and the results that would make us stop or change direction
+- [ ] Record licence, patent, compliance and access terms before we implement anything
 
-## Phase 2 — Protocol architecture
-- Select transaction model and minimum primitives.
-- Specify packet/message framing.
-- Define ordering, completion, and error semantics.
-- Design discovery and capability negotiation.
-- Complete threat model and deadlock analysis.
+**Done when** we have a sound map, measurable requirements, representative workloads, and experiments anyone can repeat that show
+where a better design is possible.
 
-**Exit:** reviewable protocol draft with state machines and conformance vectors.
+## Phase 1: networks and workloads
 
-## Phase 3 — Executable simulator
-- Implement discrete-event packet/flit simulation.
-- Add routing and congestion-control experiments.
-- Add AI/HPC traffic workloads.
+- Define models for endpoints and workloads.
+- Describe topologies so that every run gives the same result.
+- Model delay, bandwidth, buffers and flow control of links.
+- Check small cases by hand.
+- Publish baseline reports that can be re-run.
+
+**Done when** the simulator agrees with the calculated answer in controlled cases.
+
+## Phase 2: protocol
+
+- Choose the kinds of transaction and the smallest useful set of operations.
+- Specify packets and messages.
+- Define order, completion and errors.
+- Design how devices find each other and agree on what they support.
+- Complete the study of threats and of deadlock.
+
+**Done when** there is a draft that others can review, with state machines and test vectors.
+
+## Phase 3: simulator
+
+- Simulate packets and flits event by event.
+- Try out routing and congestion control.
+- Add AI and high-performance workloads.
 - Publish raw data and confidence intervals.
-- Compare candidate topologies fairly.
+- Compare topologies under equal conditions.
 
-**Exit:** independent reproduction of benchmark results.
+**Done when** someone outside the project has reproduced the results.
 
-## Phase 4 — RTL reference implementation
-- Define endpoint and switch microarchitecture.
-- Implement selected blocks in synthesizable RTL.
-- Add assertions and directed/randomized tests.
-- Run lint, formal checks where available, and synthesis estimates.
-- Document timing, area, and power assumptions.
+## Phase 4: circuit
 
-**Exit:** verified RTL for a bounded prototype configuration.
+- [x] Router and grid in synthesizable SystemVerilog
+- [x] Directed and random traffic tests
+- [x] Formal checks of the router, the entry and the exit, at the sizes listed in the [hardware guide](../../hardware/README.md)
+- [x] Estimates of area and speed from synthesis, before wiring
+- [ ] Estimate of power
+- [ ] Layout, with area and speed after wiring
+- [ ] Design of a complete endpoint and a larger switch
 
-## Phase 5 — FPGA demonstrator
-- Select suitable evaluation hardware and available PHY.
-- Implement endpoint-to-endpoint transfer.
-- Measure throughput, latency, CPU overhead, and reliability.
-- Publish hardware configuration and raw results.
+**Done when** a bounded prototype has passed its checks, with area, speed and power written down together with their assumptions.
 
-**Exit:** independently repeatable physical measurements.
+## Phase 5: FPGA
 
-## Phase 6 — Silicon and ecosystem
-- Evaluate package and PHY partners.
-- Establish compliance and interoperability strategy.
-- Develop SDK/runtime integrations.
-- Evaluate commercial IP and silicon roadmap.
-- Build a contributor and partner ecosystem.
+- Choose a board and an available physical link.
+- Move data from one endpoint to another.
+- Measure throughput, delay, processor load and reliability.
+- Publish the hardware set-up and the raw results.
 
-**Exit:** justified product requirements and a funded, manufacturable development plan.
+**Done when** someone else can repeat the measurements. A good place to join in: [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-## Frontier gate
+## Phase 6: silicon and community
 
-Do not copy an incumbent or accept its architecture as the ceiling. Explore the full design space—from radically different topologies and switching mechanisms to new endpoint semantics, collective execution, physical links, packaging and software/hardware co-design. Use existing products and standards as baselines and sources of insight. Advance each concept through analytical, simulated, verified and physical evidence. The mission is to go beyond the state of the art; the engineering process determines which ideas survive.
+- Look for partners for packages and physical links.
+- Plan compliance and working together with other systems.
+- Develop software kits and links to existing runtimes.
+- Study commercial designs and a path to silicon.
+- Grow a community of contributors and partners.
 
-## Resource discipline
+**Done when** there are justified product requirements and a funded plan that can be manufactured.
 
-Initial work must be possible locally/offline. No paid cloud service or mandatory hosted CI is required. Hardware purchases and external services require a separate cost-benefit decision.
+## How we choose
+
+We do not copy an existing design, and we do not accept one as the ceiling. Different topologies, switches, endpoints, group
+operations, physical links and packages are all open to study. Existing systems and standards are baselines and teachers. Each idea
+moves from calculation to simulation, to a checked circuit, to a physical result. The mission is to go beyond what exists today;
+the evidence decides which ideas survive.
+
+## Resources
+
+Everything so far can be done on one computer, offline, with free tools. Buying hardware or paid services needs its own decision
+about cost and benefit.

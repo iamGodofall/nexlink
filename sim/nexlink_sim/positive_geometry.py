@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exact-rational vertex enumeration for small network-flow polytopes.
 
 This is a deliberately small research tool, not a general-purpose polyhedral

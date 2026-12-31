@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exhaustive reachability analysis for finite transition systems.
 
 The checker explores a fully enumerated finite graph from explicit initial

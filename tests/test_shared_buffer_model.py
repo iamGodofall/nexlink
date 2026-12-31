@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import unittest
 
 from nexlink_sim.shared_buffer_model import build_shared_buffer_model

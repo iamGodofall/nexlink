@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Reference virtual-channel and switch-allocation primitives.
 
 This module models resource ownership and arbitration independently of the

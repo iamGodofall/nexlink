@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 SILICONA (Pty) Ltd. NEXLINK, an open on-chip network by SILICONA.
+#
+# step is the whole proof: the rules hold after a reset, and from any state in which the facts hold they hold one clock later.
+# base looks at the first four clocks again without the facts' help. small: 2 ports; full: the size that is built, 5 ports with
+# 2 VCs of 4 slots. The others are odd sizes, where counters wrap at a number that is not a power of two, four ports, and the
+# router without the pass-through path.
+[tasks]
+small_base small base
+small_step small step
+odd_base odd base
+odd_step odd step
+three_base three base
+three_step three step
+four_base four base
+four_step four step
+one_base one base
+one_step one step
+nopass_base nopass base
+nopass_step nopass step
+keep_base keep base
+keep_step keep step
+keepfour_base keepfour base
+keepfour_step keepfour step
+full_base full base
+full_step full step
+keepfull_base keepfull base
+keepfull_step keepfull step
+small_cover small cover
+[options]
+base: mode bmc
+base: depth 4
+step: mode prove
+step: depth 1
+cover: mode cover
+cover: depth 20
+[engines]
+smtbmc bitwuzla
+[script]
+read_verilog -sv -formal -noautowire -defer -DNX_ROUTER_CHECK nx_router.sv
+small: hierarchy -top nx_router -chparam PORTS 2 -chparam VCS 2 -chparam DEPTH 2 -chparam WIDTH 4
+full: hierarchy -top nx_router -chparam PORTS 5 -chparam VCS 2 -chparam DEPTH 4 -chparam WIDTH 4
+odd: hierarchy -top nx_router -chparam PORTS 3 -chparam VCS 2 -chparam DEPTH 3 -chparam WIDTH 4
+three: hierarchy -top nx_router -chparam PORTS 2 -chparam VCS 3 -chparam DEPTH 3 -chparam WIDTH 4
+one: hierarchy -top nx_router -chparam PORTS 3 -chparam VCS 1 -chparam DEPTH 1 -chparam WIDTH 4
+four: hierarchy -top nx_router -chparam PORTS 4 -chparam VCS 2 -chparam DEPTH 2 -chparam WIDTH 4
+keepfour: hierarchy -top nx_router -chparam PORTS 4 -chparam VCS 2 -chparam DEPTH 2 -chparam WIDTH 4 -chparam KEEP 1
+nopass: hierarchy -top nx_router -chparam PORTS 2 -chparam VCS 2 -chparam DEPTH 2 -chparam WIDTH 4 -chparam PASS 0
+keep: hierarchy -top nx_router -chparam PORTS 2 -chparam VCS 3 -chparam DEPTH 2 -chparam WIDTH 4 -chparam KEEP 1
+keepfull: hierarchy -top nx_router -chparam PORTS 5 -chparam VCS 2 -chparam DEPTH 4 -chparam WIDTH 4 -chparam KEEP 1
+prep -flatten
+setundef -anyseq
+opt -full
+[files]
+../rtl/nx_router.sv
+nx_router_check.svh

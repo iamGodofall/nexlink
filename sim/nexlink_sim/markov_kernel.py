@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exact finite Markov kernels and their deterministic vertices.
 
 This module implements the ordinary mathematical object: a row-stochastic

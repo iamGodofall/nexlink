@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Deterministic traffic demands and shortest-path link-load analysis.
 
 This is a topology/load estimator, not a cycle-accurate or queueing simulator.

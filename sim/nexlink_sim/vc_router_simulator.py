@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Integrated finite-buffer virtual-channel wormhole router model.
 
 Research model: fixed deterministic shortest paths, per-directed-link VC pools,

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exhaustive link/receiver credit-pipeline model for a bounded VC fabric.
 
 Tracks sender credits, forward flits in flight, receiver FIFO occupancy, and

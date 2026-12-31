@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Coupled router-wide slot and per-VC credit transaction ledger.
 
 This is the integration boundary between the global physical-slot inventory

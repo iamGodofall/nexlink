@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import unittest
 
 from nexlink_sim.router_wide_buffer_pool import RouterWideBufferPool

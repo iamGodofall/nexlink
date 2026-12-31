@@ -43,3 +43,19 @@ jobs:
           python -m nexlink_sim.cli --model flit-pipeline --topology mesh --nodes 3 --traffic permutation --flits 8 --link-latency 2 --router-latency 1
           python -m nexlink_sim.cli --model finite-buffer --topology mesh --nodes 3 --traffic permutation --flits 8 --buffer-depth 4 --link-latency 2 --router-latency 1 --analyze-dependencies
           python -m nexlink_sim.cli --model vc-router --topology mesh --nodes 3 --traffic permutation --flits 8 --buffer-depth 4 --virtual-channels 2 --link-latency 2 --router-latency 1
+
+  hardware:
+    name: Hardware checks (small sizes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up the OSS CAD Suite
+        uses: YosysHQ/setup-oss-cad-suite@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run the quick checks
+        run: hardware/check.sh quick 2

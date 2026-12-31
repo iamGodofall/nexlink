@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Deterministic store-and-forward network simulation.
 
 This is a cycle-accounted packet-level model, not a flit-level RTL model.

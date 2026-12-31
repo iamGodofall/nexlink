@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Finite-input-buffer flit network model with credit backpressure.
 
 Cycle-stepped research model. Each directed link transmits at most one flit

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Ant-inspired stigmergic routing policy for NEXLINK experiments.
 
 This is a local policy primitive, not an integrated router. It stores a

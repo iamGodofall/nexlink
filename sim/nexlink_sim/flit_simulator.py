@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Flit-pipelined deterministic network simulator.
 
 Each directed link transmits one flit per cycle and has configurable

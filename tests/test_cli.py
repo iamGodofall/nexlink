@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Command-line integration tests for NEXLINK research models."""
 import contextlib
 import io

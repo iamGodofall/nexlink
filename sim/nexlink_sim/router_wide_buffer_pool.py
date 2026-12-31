@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Router-wide finite slot ledger for shared receiver-buffer experiments.
 
 This is a pure state-transition model, deliberately separate from the packet

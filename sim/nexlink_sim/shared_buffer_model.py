@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exhaustive shared-buffer allocation model with protected per-VC guarantees.
 
 VCs retain exclusive packet ownership, but receiver flit slots come from one

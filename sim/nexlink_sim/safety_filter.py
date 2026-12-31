@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exact one-step safety filtering for finite stochastic action policies.
 
 This is a local action shield: it removes inadmissible actions and exactly

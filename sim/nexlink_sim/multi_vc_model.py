@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exhaustive bounded multi-VC wormhole and credit-accounting model.
 
 This abstraction has a small pool of independent receiver VCs. Packets

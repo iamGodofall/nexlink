@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exhaustive bounded model of a single wormhole virtual channel.
 
 The model deliberately isolates one downstream VC and a small number of

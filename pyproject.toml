@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexlink-sim"
+version = "0.1.0"
+description = "The network simulator of NEXLINK, an open on-chip network by SILICONA"
+readme = "sim/README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "SILICONA (Pty) Ltd" }]
+keywords = ["network-on-chip", "interconnect", "simulation", "router", "chip-design"]
+
+[project.urls]
+Homepage = "https://github.com/iamGodofall/nexlink"
+SILICONA = "https://silicona.dev"
+
+[project.scripts]
+nexlink-sim = "nexlink_sim.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["sim"]
