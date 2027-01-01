@@ -52,7 +52,8 @@ blocks can wait for each other for ever.
 
 ## What is checked
 
-31 December 2026: `check.sh full` passes 35 of 35, and `check.sh quick`, a part of it, 15 of 15.
+1 January 2027: `check.sh full` passes 36 of 36. `check.sh quick` is 16 of them. One of the checks plants failures in the scripts
+themselves, to see that they notice ([stops.sh](test/stops.sh)).
 
 **Formal checks** ([formal](formal)). They hold from reset for all time, for any neighbour that keeps the credit rules, at these sizes:
 

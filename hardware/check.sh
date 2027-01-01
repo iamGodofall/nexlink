@@ -24,6 +24,7 @@ run test/synth.sh 3 2 1 1
 run test/run.sh 3 3 2 4 0 0
 run test/run.sh 4 4 2 4 0 1
 run formal/data.sh
+run test/stops.sh
 formal route any
 formal ports free
 formal ports keep

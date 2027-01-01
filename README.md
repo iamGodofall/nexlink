@@ -50,7 +50,8 @@ SystemVerilog files, no dependencies: [hardware/rtl](hardware/rtl). The [hardwar
 
 - **A router** with virtual channels, credits and fair turns. A flit leaves one clock after it arrives if nothing is in its way.
 - **A grid of any size**, with an entry and an exit for your block at every node.
-- **Two modes.** One carries the most. The other keeps packets in order and keeps requests out of the way of replies.
+- **Two modes.** One lets a packet change queues at every router, which carried a little more in our test with evenly spread heavy
+  traffic. The other keeps packets in order and keeps requests out of the way of replies. Measure both with your own traffic.
 - **Checks that hold for all time** for the router, the entry and the exit, for any traffic, at the sizes listed in the guide: no flit lost, doubled or changed, order kept inside a
   packet, no send without a free slot, every queue gets its turn.
 - **A simulator in Python** for larger questions about topologies, buffers and routing: [sim](sim/README.md).

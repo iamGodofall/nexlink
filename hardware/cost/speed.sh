@@ -8,6 +8,7 @@ for keep in 0 1; do
   verilator --cc --exe --build -j 2 -O3 -Wno-lint --Mdir k$keep --top nx_mesh -CFLAGS "-std=c++17 -O2 -DCOLS=4 -DROWS=4 -DVCS=2 -DKEEP=$keep" -GKEEP=$keep \
     *.sv mesh_test.cpp -o t > "$W/log" 2>&1 || { tail -5 "$W/log"; exit 1; }
   for traffic in uniform hotspot; do for load in 10 40 90; do for seed in 1 2 3; do
-    echo "KEEP $keep  $(k$keep/t $traffic $load 20000 $seed)"
+    line=$(k$keep/t $traffic $load 20000 $seed) || { rc=$?; echo "FAILED: KEEP $keep $traffic $load seed $seed: $line"; exit $rc; }
+    echo "KEEP $keep  $line"
   done; done; done
 done
